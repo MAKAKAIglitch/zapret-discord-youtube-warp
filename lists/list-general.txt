@@ -6,6 +6,7 @@
 ^freedns.controld.com
 ^wikimedia-dns.org
 ^cloudflare-dns.com
+^amazonaws.com
 cloudflare-ech.com
 encryptedsni.com
 cloudflareaccess.com
