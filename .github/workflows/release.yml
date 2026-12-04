@@ -39,6 +39,9 @@ jobs:
           cp -r bin "$NAME/"
           cp -r lists "$NAME/"
           cp -r utils "$NAME/"
+          cp -r lua "$NAME/"
+          cp -r THIRD_PARTY_LICENSES "$NAME/"
+          cp README.md LICENSE.txt "$NAME/"
           cp *.bat "$NAME/"
 
       - name: Create archives
