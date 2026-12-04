@@ -104,7 +104,7 @@ echo.
 call :ui_echo "   :: TOOLS" "   :: ИНСТРУМЕНТЫ"
 call :ui_echo "      11. Run Diagnostics" "      11. Диагностика"
 call :ui_echo "      12. Run Tests" "      12. Тесты"
-call :ui_echo "      13. Custom Fixes (WARP/Minecraft/Auto) [WARP: !WarpFilterStatus!, Minecraft: !MinecraftFilterStatus!, Auto pick: !AutoStrategyStatus!, AutoHostlist: !AutoHostlistStatus!, DNS: !DNSFilterStatus!]" "      13. Доп. фиксы (WARP/Minecraft/авто) [WARP: !WarpFilterStatus!, Minecraft: !MinecraftFilterStatus!, Автовыбор: !AutoHostlistStatus!, DNS: !DNSFilterStatus!]"
+call :ui_echo "      13. Custom Fixes (WARP/Minecraft/Auto) [WARP: !WarpFilterStatus!, Minecraft: !MinecraftFilterStatus!, Auto pick: !AutoStrategyStatus!, AutoHostlist: !AutoHostlistStatus!, DNS: !DNSFilterStatus!]" "      13. Доп. фиксы (WARP/Minecraft/авто) [WARP: !WarpFilterStatus!, Minecraft: !MinecraftFilterStatus!, Автовыбор: !AutoStrategyStatus!, DNS: !DNSFilterStatus!]"
 call :ui_echo "      14. YouTube WS [!YoutubeWSMode!]" "      14. YouTube WS [!YoutubeWSMode!]"
 echo.
 call :ui_echo "   ----------------------------------------" "   ----------------------------------------"
@@ -388,7 +388,7 @@ call :ui_echo "Final args: !ARGS!" "Итоговые аргументы: !ARGS!"
 set SRVCNAME=zapret
 net stop %SRVCNAME% >nul 2>&1
 sc delete %SRVCNAME% >nul 2>&1
-sc create %SRVCNAME% binPath= "\\!BIN_PATH!winws2.exe\\" !ARGS!" DisplayName= "zapret" start= auto
+sc create %SRVCNAME% binPath= "\\"!BIN_PATH!winws2.exe\\" !ARGS!" DisplayName= "zapret" start= auto
 sc description %SRVCNAME% "Zapret DPI bypass software"
 sc start %SRVCNAME%
 for %%F in ("!selectedFile!") do set "filename=%%~nF"
