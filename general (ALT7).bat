@@ -7,8 +7,8 @@ call service.bat status_zapret
 call service.bat check_updates
 call service.bat load_game_filter
 call service.bat load_youtube_ws
-call service.bat load_fix_settings
 call service.bat load_user_lists
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0utils\refresh-minecraft-domains.ps1" >nul 2>&1
 echo:
 
 set "BIN=%~dp0bin\"
@@ -16,7 +16,7 @@ set "LISTS=%~dp0lists\"
 set "LUA=%~dp0lua\"
 cd /d %BIN%
 
-start "zapret: %~n0" /min "%BIN%winws2.exe" --wf-tcp-out=80,443,2053,2083,2087,2096,8443,%GameFilterTCP%%MinecraftFilterWF%%DNSFilterTCPWF% --wf-udp-out=443,19294-19344,50000-50100,%GameFilterUDP%%WarpFilterWF%%DNSFilterUDPWF% %YoutubeWSOptions% ^
+start "zapret: %~n0" /min "%BIN%winws2.exe" --wf-tcp-out=80,443,2053,2083,2087,2096,8443,%GameFilterTCP%,25565 --wf-udp-out=443,19294-19344,50000-50100,%GameFilterUDP%,500,1701,4500,8095,2408 %YoutubeWSOptions% ^
 
 --lua-init=@"%LUA%blobs.lua" ^
 --lua-init=@"%LUA%zapret-lib.lua" ^
@@ -32,10 +32,21 @@ start "zapret: %~n0" /min "%BIN%winws2.exe" --wf-tcp-out=80,443,2053,2083,2087,2
 --import=i ^
 --new ^
 
-%DNSFilterProfiles% ^
-%MinecraftFilterProfile% ^
-%WarpFilterProfile% ^
-%AutoHostlistProfile% ^
+--name="WARP UDP" ^
+--filter-udp=500,1701,4500,8095,2408 ^
+--payload=all ^
+--lua-desync=fake:blob=ACTIVE_GAME:repeats=12:payload=all ^
+--new ^
+
+--name="Minecraft Java" ^
+--filter-tcp=25565 ^
+--ipset="%LISTS%minecraft-servers.txt" ^
+--ipset="%LISTS%minecraft-domains-resolved.txt" ^
+--import=i ^
+--payload=all ^
+--lua-desync=multisplit:pos=1:seqovl=568:seqovl_pattern=tls_4pda:payload=all ^
+--new ^
+
 %YoutubeWSProfile% ^
 --name="Domain Quic" ^
 --filter-udp=443 ^

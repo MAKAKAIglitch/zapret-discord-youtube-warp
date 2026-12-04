@@ -1,5 +1,5 @@
 @echo off
-set "LOCAL_VERSION=2.0.0-warp.1"
+set "LOCAL_VERSION=2.0.0"
 
 :: External commands
 if "%~1"=="status_zapret" (
@@ -32,17 +32,10 @@ if "%~1"=="load_youtube_ws" (
     exit /b
 )
 
-if "%~1"=="load_fix_settings" goto external_load_fix_settings
-if /i "%~1"=="install_strategy_auto" goto external_install_strategy_auto
-
 if "%~1"=="load_user_lists" (
     call :load_user_lists
     exit /b
 )
-
-set "UI_LANG=en"
-for /f "delims=" %%L in ('powershell -NoProfile -Command "$c = [System.Globalization.CultureInfo]::CurrentUICulture.Name; try { $override = Get-WinUILanguageOverride; if ($override) { $c = [string]$override } } catch {}; if ($c -match '^(?i:ru)(-|$)') { 'ru' } else { 'en' }" 2^>nul') do set "UI_LANG=%%L"
-call :set_ui_codepage
 
 if "%1"=="admin" (
     call :check_command chcp
@@ -52,12 +45,12 @@ if "%1"=="admin" (
     
     call :load_user_lists
 
-    call :ui_echo "Started with admin rights" "Запуск с правами администратора"
+    echo Started with admin rights
 ) else (
     call :check_extracted
     call :check_command powershell
 
-    call :ui_echo "Requesting admin rights..." "Запрашиваются права администратора..."
+    echo Requesting admin rights...
     powershell -NoProfile -Command "Start-Process 'cmd.exe' -ArgumentList '/c \"\"%~f0\" admin\"' -Verb RunAs"
     exit
 )
@@ -65,53 +58,55 @@ if "%1"=="admin" (
 
 :: MENU ================================
 setlocal EnableDelayedExpansion
-if /i "!UI_LANG!"=="ru" (title МЕНЕДЖЕР ZAPRET v!LOCAL_VERSION!) else title ZAPRET SERVICE MANAGER v!LOCAL_VERSION!
+title ZAPRET SERVICE MANAGER v!LOCAL_VERSION!
 :menu
 
 cls
 
 call :ipset_switch_status
 call :game_switch_status
-call :check_updates_switch_status
-call :fix_filters_status
 call :youtube_ws_status
-call :update_status_labels
+call :check_updates_switch_status
 call :get_strategy_name
 
 set "menu_choice=null"
 
 echo.
-call :ui_echo "ZAPRET SERVICE MANAGER v!LOCAL_VERSION!" "МЕНЕДЖЕР ZAPRET v!LOCAL_VERSION!"
+echo   ZAPRET SERVICE MANAGER v!LOCAL_VERSION!
 echo.  !CurrentStrategy!
-call :ui_echo "   ----------------------------------------" "   ----------------------------------------"
+echo   ----------------------------------------
 echo.
-call :ui_echo "   :: SERVICE" "   :: СЛУЖБА"
-call :ui_echo "      1. Install Service" "      1. Установить службу"
-call :ui_echo "      2. Remove Services" "      2. Удалить службы"
-call :ui_echo "      3. Check Status" "      3. Проверить состояние"
+echo   :: SERVICE
+sc query "zapret" >nul 2>&1
+if errorlevel 1 (
+    echo      1. Install Service
+) else (
+    echo      1. Reinstall Service
+)
+echo      2. Remove Services
+echo      3. Check Status
 echo.
-call :ui_echo "   :: SETTINGS" "   :: НАСТРОЙКИ"
-call :ui_echo "      4. Game Filter         [!GameFilterStatus!]" "      4. Фильтр игр          [!GameFilterStatusDisplay!]"
-call :ui_echo "      5. IPSet Filter        [!IPsetStatus!]" "      5. Фильтр IPSet        [!IPsetStatusDisplay!]"
-call :ui_echo "      6. Auto-Update Check   [!CheckUpdatesStatus!]" "      6. Автопроверка обновлений [!CheckUpdatesStatusDisplay!]"
-call :ui_echo "      7. Replace active fakes" "      7. Заменить активные фейки"
+echo   :: SETTINGS
+echo      4. Game Filter            [!GameFilterStatus!]
+echo      5. IPSet Filter           [!IPsetStatus!]
+echo      6. Auto-Update Check      [!CheckUpdatesStatus!]
+echo      7. YouTube WS             [!YoutubeWSMode!]
+echo      8. Replace Active Fakes
 echo.
-call :ui_echo "   :: UPDATES" "   :: ОБНОВЛЕНИЯ"
-call :ui_echo "      8. Update IPSet List" "      8. Обновить список IPSet"
-call :ui_echo "      9. Update Hosts File" "      9. Обновить файл Hosts"
-call :ui_echo "      10. Check for Updates" "      10. Проверить обновления"
+echo   :: UPDATES
+echo      9. Update IPSet List
+echo      10. Update Hosts File
+echo      11. Check for Updates
 echo.
-call :ui_echo "   :: TOOLS" "   :: ИНСТРУМЕНТЫ"
-call :ui_echo "      11. Run Diagnostics" "      11. Диагностика"
-call :ui_echo "      12. Run Tests" "      12. Тесты"
-call :ui_echo "      13. Custom Fixes (WARP/Minecraft/Auto) [WARP: !WarpFilterStatus!, Minecraft: !MinecraftFilterStatus!, Auto pick: !AutoStrategyStatus!, AutoHostlist: !AutoHostlistStatus!, DNS: !DNSFilterStatus!]" "      13. Доп. фиксы (WARP/Minecraft/авто) [WARP: !WarpFilterStatus!, Minecraft: !MinecraftFilterStatus!, Автовыбор: !AutoStrategyStatus!, DNS: !DNSFilterStatus!]"
-call :ui_echo "      14. YouTube WS [!YoutubeWSMode!]" "      14. YouTube WS [!YoutubeWSMode!]"
+echo   :: TOOLS
+echo      12. Run Diagnostics
+echo      13. Run Tests
 echo.
-call :ui_echo "   ----------------------------------------" "   ----------------------------------------"
-call :ui_echo "      0. Exit" "      0. Выход"
+echo   ----------------------------------------
+echo      0. Exit
 echo.
 
-call :ui_prompt menu_choice "   Select option (0-14): " "   Выберите пункт (0–14): "
+set /p "menu_choice=   Select option (0-13): "
 
 if "%menu_choice%"=="1" goto service_install
 if "%menu_choice%"=="2" goto service_remove
@@ -119,14 +114,13 @@ if "%menu_choice%"=="3" goto service_status
 if "%menu_choice%"=="4" goto game_switch
 if "%menu_choice%"=="5" goto ipset_switch
 if "%menu_choice%"=="6" goto check_updates_switch
-if "%menu_choice%"=="7" goto replace_active_fakes
-if "%menu_choice%"=="8" goto ipset_update
-if "%menu_choice%"=="9" goto hosts_update
-if "%menu_choice%"=="10" goto service_check_updates
-if "%menu_choice%"=="11" goto service_diagnostics
-if "%menu_choice%"=="12" goto run_tests
-if "%menu_choice%"=="13" goto fix_filters_menu
-if "%menu_choice%"=="14" goto youtube_ws_switch
+if "%menu_choice%"=="7" goto youtube_ws_switch
+if "%menu_choice%"=="8" goto replace_active_fakes
+if "%menu_choice%"=="9" goto ipset_update
+if "%menu_choice%"=="10" goto hosts_update
+if "%menu_choice%"=="11" goto service_check_updates
+if "%menu_choice%"=="12" goto service_diagnostics
+if "%menu_choice%"=="13" goto run_tests
 if "%menu_choice%"=="0" exit /b
 goto menu
 
@@ -151,7 +145,7 @@ exit /b
 
 :: TCP ENABLE ==========================
 :tcp_enable
-call :set_ui_codepage
+chcp 437 > nul
 netsh interface tcp show global | findstr /i "timestamps" | findstr /i "enabled" > nul || netsh interface tcp set global timestamps=enabled > nul 2>&1
 exit /b
 
@@ -159,7 +153,8 @@ exit /b
 :: STATUS ==============================
 :service_status
 cls
-call :set_ui_codepage
+chcp 437 > nul
+
 sc query "zapret" >nul 2>&1
 if !errorlevel!==0 (
     for /f "tokens=2*" %%A in ('reg query "HKLM\System\CurrentControlSet\Services\zapret" /v zapret-discord-youtube 2^>nul') do echo Service strategy installed from "%%B"
@@ -170,15 +165,15 @@ call :test_service WinDivert
 
 set "BIN_PATH=%~dp0bin\"
 if not exist "%BIN_PATH%\*.sys" (
-    call :ui_print PrintRed "WinDivert64.sys file NOT found." "Файл WinDivert64.sys НЕ найден."
+    call :PrintRed "WinDivert64.sys file NOT found."
 )
 echo:
 
 tasklist /FI "IMAGENAME eq winws2.exe" | find /I "winws2.exe" > nul
 if !errorlevel!==0 (
-    call :ui_print PrintGreen "Bypass (winws2.exe) is RUNNING." "Обход (winws2.exe) ЗАПУЩЕН."
+    call :PrintGreen "Bypass (winws2.exe) is RUNNING."
 ) else (
-    call :ui_print PrintRed "Bypass (winws2.exe) is NOT running." "Обход (winws2.exe) НЕ запущен."
+    call :PrintRed "Bypass (winws2.exe) is NOT running."
 )
 
 pause
@@ -193,16 +188,16 @@ set "ServiceStatus=%ServiceStatus: =%"
 
 if "%ServiceStatus%"=="RUNNING" (
     if "%~2"=="soft" (
-        call :ui_echo "%ServiceName% is ALREADY RUNNING as a service. Use Remove Services before launching a strategy separately." "Служба %ServiceName% уже запущена. Перед отдельным запуском стратегии сначала выберите «Удалить службы»."
+        echo "%ServiceName%" is ALREADY RUNNING as service, use "service.bat" and choose "Remove Services" first if you want to run standalone bat.
         pause
         exit /b
     ) else (
-        call :ui_echo "Service %ServiceName% is RUNNING." "Служба %ServiceName% запущена."
+        echo "%ServiceName%" service is RUNNING.
     )
 ) else if "%ServiceStatus%"=="STOP_PENDING" (
-    call :ui_print PrintYellow "%ServiceName% is STOP_PENDING, that may be caused by a conflict with another bypass. Run Diagnostics to try to fix conflicts" "Служба %ServiceName% находится в состоянии STOP_PENDING; возможен конфликт с другой программой обхода. Запустите диагностику."
+    call :PrintYellow "!ServiceName! is STOP_PENDING, that may be caused by a conflict with another bypass. Run Diagnostics to try to fix conflicts"
 ) else if not "%~2"=="soft" (
-    call :ui_echo "Service %ServiceName% is NOT running." "Служба %ServiceName% не запущена."
+    echo "%ServiceName%" service is NOT running.
 )
 
 exit /b
@@ -219,7 +214,7 @@ if !errorlevel!==0 (
     net stop %SRVCNAME%
     sc delete %SRVCNAME%
 ) else (
-    call :ui_echo "Service %SRVCNAME% is not installed." "Служба %SRVCNAME% не установлена."
+    echo Service "%SRVCNAME%" is not installed.
 )
 
 tasklist | findstr /I /L /C:"winws.exe" /C:"winws2.exe" > nul
@@ -246,14 +241,15 @@ goto menu
 :: INSTALL =============================
 :service_install
 cls
-call :set_ui_codepage
+chcp 437 > nul
+
 :: Main
 cd /d "%~dp0"
 set "BIN_PATH=%~dp0bin\"
 set "LISTS_PATH=%~dp0lists\"
 
 :: Searching for .bat files in current folder, except files that start with "service"
-call :ui_echo "Pick one of the options:" "Выберите один из вариантов:"
+echo Pick one of the options:
 set "count=0"
 for /f "delims=" %%F in ('powershell -NoProfile -Command "Get-ChildItem -LiteralPath '.' -Filter '*.bat' | Where-Object { $_.Name -notlike 'service*' } | Sort-Object { [Regex]::Replace($_.Name, '(\d+)', { $args[0].Value.PadLeft(8, '0') }) } | ForEach-Object { $_.Name }"') do (
     set /a count+=1
@@ -261,13 +257,13 @@ for /f "delims=" %%F in ('powershell -NoProfile -Command "Get-ChildItem -Literal
     set "file!count!=%%F"
 )
 
-call :ui_echo "   0. Exit" "   0. Выход"
+echo   0. Back
 
 echo.
 
 :: Choosing file
 set "choice="
-call :ui_prompt choice "Input option (0-!count!, default: 0): " "Введите номер (0–!count!, по умолчанию 0): "
+set /p "choice=Select option (0-!count!, default: 0): "
 if "!choice!"=="" (
     set "choice=0"
 )
@@ -278,79 +274,18 @@ if "!choice!"=="0" (
 
 set "selectedFile=!file%choice%!"
 if not defined selectedFile (
-    call :ui_echo "Invalid choice, exiting..." "Неверный выбор, выход..."
+    echo Invalid option. Returning to the main menu.
     pause
     goto menu
 )
-goto service_install_prepare
 
-:service_install_existing
-cls
-call :set_ui_codepage
-cd /d "%~dp0"
-set "BIN_PATH=%~dp0bin\"
-set "LISTS_PATH=%~dp0lists\"
-set "existingStrategy="
-for /f "tokens=2*" %%A in ('reg query "HKLM\System\CurrentControlSet\Services\zapret" /v zapret-discord-youtube 2^>nul') do set "existingStrategy=%%B"
-if not defined existingStrategy (
-    call :ui_print PrintRed "No previously installed strategy was found. Use Install Service first." "Ранее установленная стратегия не найдена. Сначала используйте «Установить службу»."
-    pause
-    goto menu
-)
-set "selectedFile=%~dp0!existingStrategy!.bat"
-if not exist "!selectedFile!" (
-    call :ui_print PrintRed "Previously installed strategy file was not found: !selectedFile!" "Файл ранее установленной стратегии не найден: !selectedFile!"
-    pause
-    goto menu
-)
-goto service_install_prepare
-
-:service_install_prepare
-call :game_switch_status
-call :load_fix_settings
-call :refresh_minecraft_domains
+:: Parsing args
 call :youtube_ws_status
-
-set "BIN_PATH=%~dp0bin\"
-set "LISTS_PATH=%~dp0lists\"
-set "BIN=%~dp0bin\"
-set "LISTS=%~dp0lists\"
-set "LUA=%~dp0lua\"
-set "ZAPRET_STRATEGY_SOURCE=!selectedFile!"
-set "ZAPRET_STRATEGY_TEMP=%TEMP%\zapret_strategy_!RANDOM!_!RANDOM!.bat"
-set "ZAPRET_WARP_FILTER_WF=!WarpFilterWF!"
-set "ZAPRET_MINECRAFT_FILTER_WF=!MinecraftFilterWF!"
-set "ZAPRET_DNS_FILTER_TCP_WF=!DNSFilterTCPWF!"
-set "ZAPRET_DNS_FILTER_UDP_WF=!DNSFilterUDPWF!"
-set "ZAPRET_WARP_FILTER_PROFILE=!WarpFilterProfile!"
-set "ZAPRET_MINECRAFT_FILTER_PROFILE=!MinecraftFilterProfile!"
-set "ZAPRET_DNS_FILTER_PROFILES=!DNSFilterProfiles!"
-set "ZAPRET_AUTOHOSTLIST_PROFILE=!AutoHostlistProfile!"
-set "ZAPRET_YOUTUBE_WS_OPTIONS=!YoutubeWSOptions!"
-set "ZAPRET_YOUTUBE_WS_PROFILE=!YoutubeWSProfile!"
-powershell -NoProfile -Command ^
-    "$strategyText = [System.IO.File]::ReadAllText($env:ZAPRET_STRATEGY_SOURCE);" ^
-    "$strategyText = $strategyText.Replace(([string][char]37 + 'WarpFilterWF' + [string][char]37), [string]$env:ZAPRET_WARP_FILTER_WF);" ^
-    "$strategyText = $strategyText.Replace(([string][char]37 + 'MinecraftFilterWF' + [string][char]37), [string]$env:ZAPRET_MINECRAFT_FILTER_WF);" ^
-    "$strategyText = $strategyText.Replace(([string][char]37 + 'DNSFilterTCPWF' + [string][char]37), [string]$env:ZAPRET_DNS_FILTER_TCP_WF);" ^
-    "$strategyText = $strategyText.Replace(([string][char]37 + 'DNSFilterUDPWF' + [string][char]37), [string]$env:ZAPRET_DNS_FILTER_UDP_WF);" ^
-    "$strategyText = $strategyText.Replace(([string][char]37 + 'WarpFilterProfile' + [string][char]37), [string]$env:ZAPRET_WARP_FILTER_PROFILE);" ^
-    "$strategyText = $strategyText.Replace(([string][char]37 + 'MinecraftFilterProfile' + [string][char]37), [string]$env:ZAPRET_MINECRAFT_FILTER_PROFILE);" ^
-    "$strategyText = $strategyText.Replace(([string][char]37 + 'DNSFilterProfiles' + [string][char]37), [string]$env:ZAPRET_DNS_FILTER_PROFILES);" ^
-    "$strategyText = $strategyText.Replace(([string][char]37 + 'AutoHostlistProfile' + [string][char]37), [string]$env:ZAPRET_AUTOHOSTLIST_PROFILE);" ^
-    "$strategyText = $strategyText.Replace(([string][char]37 + 'YoutubeWSOptions' + [string][char]37), [string]$env:ZAPRET_YOUTUBE_WS_OPTIONS);" ^
-    "$strategyText = $strategyText.Replace(([string][char]37 + 'YoutubeWSProfile' + [string][char]37), [string]$env:ZAPRET_YOUTUBE_WS_PROFILE);" ^
-    "[System.IO.File]::WriteAllText($env:ZAPRET_STRATEGY_TEMP, $strategyText, [System.Text.UTF8Encoding]::new($false))"
-if not exist "!ZAPRET_STRATEGY_TEMP!" (
-    call :ui_print PrintRed "Failed to prepare Zapret2 strategy with current fix settings." "Не удалось подготовить стратегию Zapret2 с текущими настройками."
-    pause
-    goto menu
-)
-
 set "args=--chdir"
 set "capture=0"
 set QUOTE="
-for /f "usebackq tokens=*" %%a in ("!ZAPRET_STRATEGY_TEMP!") do (
+
+for /f "usebackq tokens=*" %%a in ("!selectedFile!") do (
     set "line=%%a"
     if !capture!==0 if /i "!line:~0,6!"=="start " (
         set "tail=!line:*winws2.exe"=!"
@@ -359,6 +294,7 @@ for /f "usebackq tokens=*" %%a in ("!ZAPRET_STRATEGY_TEMP!") do (
             set "capture=1"
         )
     )
+
     if !capture!==1 (
         if "!line:~-1!"=="^" (
             set "line=!line:~0,-1!"
@@ -367,42 +303,41 @@ for /f "usebackq tokens=*" %%a in ("!ZAPRET_STRATEGY_TEMP!") do (
         )
         if "!line:~0,1!"==" " set "line=!line:~1!"
         if "!line:~-1!"==" " set "line=!line:~0,-1!"
+
         set "line=!line:%%BIN%%=.\!"
         set "line=!line:%%LISTS%%=..\lists\!"
         set "line=!line:%%LUA%%=..\lua\!"
+        set "line=!line:%%GameFilter%%=%GameFilter%!"
         set "line=!line:%%GameFilterTCP%%=%GameFilterTCP%!"
         set "line=!line:%%GameFilterUDP%%=%GameFilterUDP%!"
+        set "line=!line:%%YoutubeWSOptions%%=%YoutubeWSOptions%!"
+        set "line=!line:%%YoutubeWSProfile%%=%YoutubeWSProfile%!"
         set "args=!args! !line!"
     )
 )
-if not "!capture!"=="2" (
+
+if not !capture!==2 (
     echo Could not read the winws2 command from "!selectedFile!".
-    if exist "!ZAPRET_STRATEGY_TEMP!" del /f /q "!ZAPRET_STRATEGY_TEMP!" >nul 2>&1
     pause
     goto menu
 )
-set "ARGS=!args:%QUOTE%=\\%QUOTE%!"
+set "ARGS=!args:%QUOTE%=\%QUOTE%!"
 
+:: Creating service with parsed args
 call :tcp_enable
-call :ui_echo "Final args: !ARGS!" "Итоговые аргументы: !ARGS!"
+
+echo Final args: !ARGS!
 set SRVCNAME=zapret
+
 net stop %SRVCNAME% >nul 2>&1
 sc delete %SRVCNAME% >nul 2>&1
-sc create %SRVCNAME% binPath= "\\"!BIN_PATH!winws2.exe\\" !ARGS!" DisplayName= "zapret" start= auto
+sc create %SRVCNAME% binPath= "\"!BIN_PATH!winws2.exe\" !ARGS!" DisplayName= "zapret" start= auto
 sc description %SRVCNAME% "Zapret DPI bypass software"
 sc start %SRVCNAME%
-for %%F in ("!selectedFile!") do set "filename=%%~nF"
-reg add "HKLM\System\CurrentControlSet\Services\zapret" /v zapret-discord-youtube /t REG_SZ /d "!filename!" /f
-if exist "!ZAPRET_STRATEGY_TEMP!" del /f /q "!ZAPRET_STRATEGY_TEMP!" >nul 2>&1
-
-if defined AUTO_INSTALL_NONINTERACTIVE (
-    for /l %%N in (1,1,15) do (
-        sc query "zapret" | findstr /I "RUNNING" >nul
-        if not errorlevel 1 exit /b 0
-        timeout /t 1 /nobreak >nul
-    )
-    exit /b 1
+for %%F in ("!file%choice%!") do (
+    set "filename=%%~nF"
 )
+reg add "HKLM\System\CurrentControlSet\Services\zapret" /v zapret-discord-youtube /t REG_SZ /d "!filename!" /f
 
 pause
 goto menu
@@ -410,20 +345,20 @@ goto menu
 
 :: CHECK UPDATES =======================
 :service_check_updates
-call :set_ui_codepage
+chcp 437 > nul
 cls
 
 :: Set current version and URLs
-set "GITHUB_VERSION_URL=https://raw.githubusercontent.com/MAKAKAIglitch/zapret-discord-youtube-warp/main/.service/version.txt"
-set "GITHUB_RELEASE_URL=https://github.com/MAKAKAIglitch/zapret-discord-youtube-warp/releases/tag/"
-set "GITHUB_DOWNLOAD_URL=https://github.com/MAKAKAIglitch/zapret-discord-youtube-warp/releases/latest"
+set "GITHUB_VERSION_URL=https://raw.githubusercontent.com/Flowseal/zapret-discord-youtube/main/.service/version.txt"
+set "GITHUB_RELEASE_URL=https://github.com/Flowseal/zapret-discord-youtube/releases/tag/"
+set "GITHUB_DOWNLOAD_URL=https://github.com/Flowseal/zapret-discord-youtube/releases/latest"
 
 :: Get the latest version from GitHub
 for /f "delims=" %%A in ('powershell -NoProfile -Command "(Invoke-WebRequest -Uri \"%GITHUB_VERSION_URL%\" -Headers @{\"Cache-Control\"=\"no-cache\"} -UseBasicParsing -TimeoutSec 5).Content.Trim()" 2^>nul') do set "GITHUB_VERSION=%%A"
 
 :: Error handling
 if not defined GITHUB_VERSION (
-    call :ui_echo "Warning: failed to fetch the latest version. This warning does not affect the operation of zapret" "Предупреждение: не удалось получить последнюю версию. Это не влияет на работу zapret"
+    echo Warning: failed to fetch the latest version. This warning does not affect the operation of zapret
     timeout /T 9
     if "%1"=="soft" exit 
     goto menu
@@ -431,17 +366,17 @@ if not defined GITHUB_VERSION (
 
 :: Version comparison
 if "%LOCAL_VERSION%"=="%GITHUB_VERSION%" (
-    call :ui_echo "Latest version installed: %LOCAL_VERSION%" "Установлена последняя версия: %LOCAL_VERSION%"
+    echo Latest version installed: %LOCAL_VERSION%
     
     if "%1"=="soft" exit 
     pause
     goto menu
 ) 
 
-call :ui_echo "New version available: %GITHUB_VERSION%" "Доступна новая версия: %GITHUB_VERSION%"
-call :ui_echo "Release page: %GITHUB_RELEASE_URL%%GITHUB_VERSION%" "Страница релиза: %GITHUB_RELEASE_URL%%GITHUB_VERSION%"
+echo New version available: %GITHUB_VERSION%
+echo Release page: %GITHUB_RELEASE_URL%%GITHUB_VERSION%
 
-call :ui_echo "Opening the download page..." "Открывается страница загрузки..."
+echo Opening the download page...
 start "" "%GITHUB_DOWNLOAD_URL%"
 
 
@@ -453,19 +388,19 @@ goto menu
 
 :: DIAGNOSTICS =========================
 :service_diagnostics
-call :set_ui_codepage
+chcp 437 > nul
 cls
 
 :: Zapret path
-call :ui_print PrintGreen "Zapret is installed in: '%~dp0'" "Zapret установлен в: '%~dp0'"
+call :PrintGreen "Zapret is installed in: '%~dp0'"
 echo:
 
 :: Base Filtering Engine
 sc query BFE | findstr /I "RUNNING" > nul
 if !errorlevel!==0 (
-    call :ui_print PrintGreen "Base Filtering Engine check passed" "Проверка Base Filtering Engine пройдена"
+    call :PrintGreen "Base Filtering Engine check passed"
 ) else (
-    call :ui_print PrintRed "[X] Base Filtering Engine is not running. This service is required for zapret to work" "[X] Base Filtering Engine не запущена. Эта служба необходима для работы zapret"
+    call :PrintRed "[X] Base Filtering Engine is not running. This service is required for zapret to work"
 )
 echo:
 
@@ -482,24 +417,24 @@ if !proxyEnabled!==1 (
         set "proxyServer=%%B"
     )
     
-    call :ui_print PrintYellow "[?] System proxy is enabled: !proxyServer!" "[?] В системе включён прокси: !proxyServer!"
-    call :ui_print PrintYellow "Make sure it's valid or disable it if you don't use a proxy" "Проверьте настройки прокси или отключите его, если не используете"
+    call :PrintYellow "[?] System proxy is enabled: !proxyServer!"
+    call :PrintYellow "Make sure it's valid or disable it if you don't use a proxy"
 ) else (
-    call :ui_print PrintGreen "Proxy check passed" "Проверка прокси пройдена"
+    call :PrintGreen "Proxy check passed"
 )
 echo:
 
 :: TCP timestamps check
 netsh interface tcp show global | findstr /i "timestamps" | findstr /i "enabled" > nul
 if !errorlevel!==0 (
-    call :ui_print PrintGreen "TCP timestamps check passed" "Проверка TCP timestamps пройдена"
+    call :PrintGreen "TCP timestamps check passed"
 ) else (
-    call :ui_print PrintYellow "[?] TCP timestamps are disabled. Enabling timestamps..." "[?] TCP timestamps отключены. Включение..."
+    call :PrintYellow "[?] TCP timestamps are disabled. Enabling timestamps..."
     netsh interface tcp set global timestamps=enabled > nul 2>&1
     if !errorlevel!==0 (
-        call :ui_print PrintGreen "TCP timestamps successfully enabled" "TCP timestamps успешно включены"
+        call :PrintGreen "TCP timestamps successfully enabled"
     ) else (
-        call :ui_print PrintRed "[X] Failed to enable TCP timestamps" "[X] Не удалось включить TCP timestamps"
+        call :PrintRed "[X] Failed to enable TCP timestamps"
     )
 )
 echo:
@@ -507,30 +442,30 @@ echo:
 :: AdguardSvc.exe
 tasklist /FI "IMAGENAME eq AdguardSvc.exe" | find /I "AdguardSvc.exe" > nul
 if !errorlevel!==0 (
-    call :ui_print PrintRed "[X] Adguard process found. Adguard may cause problems with Discord" "[X] Обнаружен процесс Adguard. Он может вызывать проблемы с Discord"
+    call :PrintRed "[X] Adguard process found. Adguard may cause problems with Discord"
     call :PrintRed "https://github.com/Flowseal/zapret-discord-youtube/issues/417"
 ) else (
-    call :ui_print PrintGreen "Adguard check passed" "Проверка Adguard пройдена"
+    call :PrintGreen "Adguard check passed"
 )
 echo:
 
 :: Killer
 sc query | findstr /I "Killer" > nul
 if !errorlevel!==0 (
-    call :ui_print PrintRed "[X] Killer services found. Killer conflicts with zapret" "[X] Обнаружены службы Killer, конфликтующие с zapret"
+    call :PrintRed "[X] Killer services found. Killer conflicts with zapret"
     call :PrintRed "https://github.com/Flowseal/zapret-discord-youtube/issues/2512#issuecomment-2821119513"
 ) else (
-    call :ui_print PrintGreen "Killer check passed" "Проверка Killer пройдена"
+    call :PrintGreen "Killer check passed"
 )
 echo:
 
 :: Intel Connectivity Network Service
 sc query | findstr /I "Intel" | findstr /I "Connectivity" | findstr /I "Network" > nul
 if !errorlevel!==0 (
-    call :ui_print PrintRed "[X] Intel Connectivity Network Service found. It conflicts with zapret" "[X] Обнаружена служба Intel Connectivity Network Service, конфликтующая с zapret"
+    call :PrintRed "[X] Intel Connectivity Network Service found. It conflicts with zapret"
     call :PrintRed "https://github.com/ValdikSS/GoodbyeDPI/issues/541#issuecomment-2661670982"
 ) else (
-    call :ui_print PrintGreen "Intel Connectivity check passed" "Проверка Intel Connectivity пройдена"
+    call :PrintGreen "Intel Connectivity check passed"
 )
 echo:
 
@@ -547,30 +482,30 @@ if !errorlevel!==0 (
 )
 
 if !checkpointFound!==1 (
-    call :ui_print PrintRed "[X] Check Point services found. Check Point conflicts with zapret" "[X] Обнаружены службы Check Point, конфликтующие с zapret"
-    call :ui_print PrintRed "Try to uninstall Check Point" "Попробуйте удалить Check Point"
+    call :PrintRed "[X] Check Point services found. Check Point conflicts with zapret"
+    call :PrintRed "Try to uninstall Check Point"
 ) else (
-    call :ui_print PrintGreen "Check Point check passed" "Проверка Check Point пройдена"
+    call :PrintGreen "Check Point check passed"
 )
 echo:
 
 :: SmartByte
 sc query | findstr /I "SmartByte" > nul
 if !errorlevel!==0 (
-    call :ui_print PrintRed "[X] SmartByte services found. SmartByte conflicts with zapret" "[X] Обнаружены службы SmartByte, конфликтующие с zapret"
-    call :ui_print PrintRed "Try to uninstall or disable SmartByte through services.msc" "Попробуйте удалить или отключить SmartByte через services.msc"
+    call :PrintRed "[X] SmartByte services found. SmartByte conflicts with zapret"
+    call :PrintRed "Try to uninstall or disable SmartByte through services.msc"
 ) else (
-    call :ui_print PrintGreen "SmartByte check passed" "Проверка SmartByte пройдена"
+    call :PrintGreen "SmartByte check passed"
 )
 echo:
 
 :: Cyrillic path
 powershell -NoProfile -Command "if ('%~dp0' -match '[\u0430-\u044F\u0410-\u042F\u0451\u0401]') { exit 0 } else { exit 1 }"
 if !errorlevel!==0 (
-    call :ui_print PrintYellow "[?] The path where Zapret is installed contains Cyrillic characters" "[?] Путь к папке Zapret содержит кириллические символы"
-    call :ui_print PrintYellow "If bypass doesn't work, try to move Zapret to another directory, for example in C:\zapret" "Если обход не работает, перенесите Zapret в другой каталог, например C:\zapret"
+    call :PrintYellow "[?] The path where Zapret is installed contains Cyrillic characters"
+    call :PrintYellow "If bypass doesn't work, try to move Zapret to another directory, for example in C:\zapret"
 ) else (
-    call :ui_print PrintGreen "Cyrillic path check passed" "Проверка кириллических символов в пути пройдена"
+    call :PrintGreen "Cyrillic path check passed"
 )
 echo:
 
@@ -578,20 +513,20 @@ echo:
 if defined OneDrive (
     echo %~dp0\ | findstr /I /C:"%OneDrive%\\" > nul
     if !errorlevel!==0 (
-        call :ui_print PrintRed "[X] Zapret is installed in a OneDrive folder" "[X] Zapret установлен в папке OneDrive"
-        call :ui_print PrintRed "If bypass doesn't work, try to move Zapret to another directory, for example in C:\zapret" "Если обход не работает, перенесите Zapret в другой каталог, например C:\zapret"
+        call :PrintRed "[X] Zapret is installed in a OneDrive folder"
+        call :PrintRed "If bypass doesn't work, try to move Zapret to another directory, for example in C:\zapret"
     ) else (
-        call :ui_print PrintGreen "OneDrive check passed" "Проверка OneDrive пройдена"
+        call :PrintGreen "OneDrive check passed"
     )
 ) else (
-    call :ui_print PrintGreen "OneDrive check passed" "Проверка OneDrive пройдена"
+    call :PrintGreen "OneDrive check passed"
 )
 echo:
 
 :: WinDivert64.sys file
 set "BIN_PATH=%~dp0bin\"
 if not exist "%BIN_PATH%\*.sys" (
-    call :ui_print PrintRed "WinDivert64.sys file NOT found." "Файл WinDivert64.sys НЕ найден."
+    call :PrintRed "WinDivert64.sys file NOT found."
     echo:
 )
 
@@ -606,10 +541,10 @@ if !errorlevel!==0 (
             set "VPN_SERVICES=!VPN_SERVICES!,%%A"
         )
     )
-    call :ui_print PrintYellow "[?] VPN services found:!VPN_SERVICES!. Some VPNs can conflict with zapret" "[?] Найдены VPN-службы: !VPN_SERVICES!. Некоторые VPN могут конфликтовать с zapret"
-    call :ui_print PrintYellow "Make sure that all VPNs are disabled" "Убедитесь, что все VPN отключены"
+    call :PrintYellow "[?] VPN services found:!VPN_SERVICES!. Some VPNs can conflict with zapret"
+    call :PrintYellow "Make sure that all VPNs are disabled"
 ) else (
-    call :ui_print PrintGreen "VPN check passed" "Проверка VPN пройдена"
+    call :PrintGreen "VPN check passed"
 )
 echo:
 
@@ -621,10 +556,10 @@ for /f "delims=" %%a in ('powershell -NoProfile -Command "Get-ChildItem -Recurse
     )
 )
 if !dohfound!==0 (
-    call :ui_print PrintYellow "[?] Make sure you have configured secure DNS in a browser with some non-default DNS service provider," "[?] Настройте защищённый DNS в браузере, выбрав стороннего DNS-провайдера,"
-    call :ui_print PrintYellow "If you use Windows 11 you can configure encrypted DNS in the Settings to hide this warning" "В Windows 11 можно настроить шифрованный DNS в параметрах, чтобы убрать это предупреждение"
+    call :PrintYellow "[?] Make sure you have configured secure DNS in a browser with some non-default DNS service provider,"
+    call :PrintYellow "If you use Windows 11 you can configure encrypted DNS in the Settings to hide this warning"
 ) else (
-    call :ui_print PrintGreen "Secure DNS check passed" "Проверка защищённого DNS пройдена"
+    call :PrintGreen "Secure DNS check passed"
 )
 echo:
 
@@ -635,7 +570,7 @@ if exist "%hostsFile%" (
     >nul 2>&1 findstr /I "youtube.com" "%hostsFile%" && set "yt_found=1"
     >nul 2>&1 findstr /I "youtu.be" "%hostsFile%" && set "yt_found=1"
     if !yt_found!==1 (
-        call :ui_print PrintYellow "[?] Your hosts file contains entries for youtube.com or youtu.be. This may cause problems with YouTube access" "[?] В файле Hosts есть записи youtube.com или youtu.be. Это может мешать открытию YouTube"
+        call :PrintYellow "[?] Your hosts file contains entries for youtube.com or youtu.be. This may cause problems with YouTube access"
     )
 )
 
@@ -647,49 +582,48 @@ sc query "WinDivert" | findstr /I "RUNNING STOP_PENDING" > nul
 set "windivert_running=!errorlevel!"
 
 if !winws_running! neq 0 if !windivert_running!==0 (
-    call :ui_print PrintYellow "[?] winws2.exe is not running but WinDivert service is active. Attempting to delete WinDivert..." "[?] winws2.exe не запущен, но служба WinDivert активна. Попытка удалить WinDivert..."
+    call :PrintYellow "[?] winws2.exe is not running but WinDivert service is active. Attempting to delete WinDivert..."
     
     net stop "WinDivert" >nul 2>&1
     sc delete "WinDivert" >nul 2>&1
     sc query "WinDivert" >nul 2>&1
     if !errorlevel!==0 (
-        call :ui_print PrintRed "[X] Failed to delete WinDivert. Checking for conflicting services..." "[X] Не удалось удалить WinDivert. Проверка конфликтующих служб..."
+        call :PrintRed "[X] Failed to delete WinDivert. Checking for conflicting services..."
         
         set "conflicting_services=GoodbyeDPI"
         set "found_conflict=0"
         
         for %%s in (!conflicting_services!) do (
-            set "conflictingService=%%s"
-            sc query "!conflictingService!" >nul 2>&1
+            sc query "%%s" >nul 2>&1
             if !errorlevel!==0 (
-                call :ui_print PrintYellow "[?] Found conflicting service: !conflictingService!. Stopping and removing..." "[?] Найдена конфликтующая служба: !conflictingService!. Остановка и удаление..."
-                net stop "!conflictingService!" >nul 2>&1
-                sc delete "!conflictingService!" >nul 2>&1
+                call :PrintYellow "[?] Found conflicting service: %%s. Stopping and removing..."
+                net stop "%%s" >nul 2>&1
+                sc delete "%%s" >nul 2>&1
                 if !errorlevel!==0 (
-                    call :ui_print PrintGreen "Successfully removed service: !conflictingService!" "Служба !conflictingService! успешно удалена"
+                    call :PrintGreen "Successfully removed service: %%s"
                 ) else (
-                    call :ui_print PrintRed "[X] Failed to remove service: !conflictingService!" "[X] Не удалось удалить службу !conflictingService!"
+                    call :PrintRed "[X] Failed to remove service: %%s"
                 )
                 set "found_conflict=1"
             )
         )
         
         if !found_conflict!==0 (
-            call :ui_print PrintRed "[X] No conflicting services found. Check manually if any other bypass is using WinDivert." "[X] Конфликтующие службы не найдены. Проверьте, не использует ли WinDivert другая программа обхода."
+            call :PrintRed "[X] No conflicting services found. Check manually if any other bypass is using WinDivert."
         ) else (
-            call :ui_print PrintYellow "[?] Attempting to delete WinDivert again..." "[?] Повторная попытка удалить WinDivert..."
+            call :PrintYellow "[?] Attempting to delete WinDivert again..."
 
             net stop "WinDivert" >nul 2>&1
             sc delete "WinDivert" >nul 2>&1
             sc query "WinDivert" >nul 2>&1
             if !errorlevel! neq 0 (
-                call :ui_print PrintGreen "WinDivert successfully deleted after removing conflicting services" "WinDivert успешно удалён после удаления конфликтующих служб"
+                call :PrintGreen "WinDivert successfully deleted after removing conflicting services"
             ) else (
-                call :ui_print PrintRed "[X] WinDivert still cannot be deleted. Check manually if any other bypass is using WinDivert." "[X] WinDivert всё ещё не удаётся удалить. Проверьте, не использует ли WinDivert другая программа обхода."
+                call :PrintRed "[X] WinDivert still cannot be deleted. Check manually if any other bypass is using WinDivert."
             )
         )
     ) else (
-        call :ui_print PrintGreen "WinDivert successfully removed" "WinDivert успешно удалён"
+        call :PrintGreen "WinDivert successfully removed"
     )
     
     echo:
@@ -713,22 +647,22 @@ for %%s in (!conflicting_services!) do (
 )
 
 if !found_any_conflict!==1 (
-    call :ui_print PrintRed "[X] Conflicting bypass services found: !found_conflicts!" "[X] Обнаружены конфликтующие службы обхода: !found_conflicts!"
+    call :PrintRed "[X] Conflicting bypass services found: !found_conflicts!"
     
     set "CHOICE="
-    call :ui_prompt CHOICE "Do you want to remove these conflicting services? (Y/N) (default: N) " "Удалить эти конфликтующие службы? (Y/N, по умолчанию N) "
+    set /p "CHOICE=Do you want to remove these conflicting services? (Y/N) (default: N) "
     if "!CHOICE!"=="" set "CHOICE=N"
     if "!CHOICE!"=="y" set "CHOICE=Y"
     
     if /i "!CHOICE!"=="Y" (
         for %%s in (!found_conflicts!) do (
-            call :ui_print PrintYellow "Stopping and removing service: %%s" "Остановка и удаление службы: %%s"
+            call :PrintYellow "Stopping and removing service: %%s"
             net stop "%%s" >nul 2>&1
             sc delete "%%s" >nul 2>&1
             if !errorlevel!==0 (
-                call :ui_print PrintGreen "Successfully removed service: %%s" "Служба успешно удалена: %%s"
+                call :PrintGreen "Successfully removed service: %%s"
             ) else (
-                call :ui_print PrintRed "[X] Failed to remove service: %%s" "[X] Не удалось удалить службу: %%s"
+                call :PrintRed "[X] Failed to remove service: %%s"
             )
         )
 
@@ -743,7 +677,7 @@ if !found_any_conflict!==1 (
 
 :: Discord cache clearing
 set "CHOICE="
-call :ui_prompt CHOICE "Do you want to clear the Discord cache (Stable, PTB, Canary, Development)? (Y/N) (default: Y) " "Очистить кэш Discord (Stable, PTB, Canary, Development)? (Y/N, по умолчанию Y) "
+set /p "CHOICE=Do you want to clear the Discord cache (Stable, PTB, Canary, Development)? (Y/N) (default: Y) "
 if "!CHOICE!"=="" set "CHOICE=Y"
 if "!CHOICE!"=="y" set "CHOICE=Y"
 
@@ -776,7 +710,8 @@ goto menu
 
 :: GAME SWITCH ========================
 :game_switch_status
-call :set_ui_codepage
+chcp 437 > nul
+
 set "gameFlagFile=%~dp0utils\game_filter.enabled"
 set "GameFilterMode=disabled"
 set "GameFilterTCPRange=1024-65535"
@@ -828,24 +763,24 @@ exit /b
 
 
 :game_switch
-call :set_ui_codepage
+chcp 437 > nul
 cls
 call :game_switch_status
 
-call :ui_echo "Select game filter option:" "Выберите параметр игрового фильтра:"
+echo Select game filter option:
 if "%GameFilterMode%"=="disabled"   (echo   1. * Disable) else      echo   1.   Disable
 if "%GameFilterMode%"=="all"        (echo   2. * TCP and UDP) else  echo   2.   TCP and UDP
 if "%GameFilterMode%"=="tcp"        (echo   3. * TCP) else          echo   3.   TCP
 if "%GameFilterMode%"=="udp"        (echo   4. * UDP) else          echo   4.   UDP
 echo.
-call :ui_echo "   5. Change TCP port range (current: %GameFilterTCPRange%)" "   5. Изменить диапазон TCP-портов (сейчас: %GameFilterTCPRange%)"
-call :ui_echo "   6. Change UDP port range (current: %GameFilterUDPRange%)" "   6. Изменить диапазон UDP-портов (сейчас: %GameFilterUDPRange%)"
-call :ui_echo "   7. Change TCP and UDP port ranges" "   7. Изменить диапазоны TCP и UDP"
+echo   5. Change TCP port range (current: %GameFilterTCPRange%)
+echo   6. Change UDP port range (current: %GameFilterUDPRange%)
+echo   7. Change TCP and UDP port ranges
 echo.
-call :ui_echo "  0. Exit" "  0. Выход"
+echo   0. Back
 echo.
 set "GameFilterChoice=0"
-call :ui_prompt GameFilterChoice "Select option (0-7, default: 0): " "Выберите пункт (0–7, по умолчанию 0): "
+set /p "GameFilterChoice=Select option (0-7, default: 0): "
 if "%GameFilterChoice%"=="" set "GameFilterChoice=0"
 
 if "%GameFilterChoice%"=="1" (
@@ -868,7 +803,7 @@ if "%GameFilterChoice%"=="1" (
 
 echo.
 call :save_game_filter_settings
-call :ui_print PrintYellow "Restart the zapret to apply the changes" "Перезапустите zapret, чтобы применить изменения"
+call :PrintYellow "Restart the zapret to apply the changes"
 pause
 goto game_switch
 
@@ -877,11 +812,11 @@ goto game_switch
 set "GameFilterRangeInput="
 
 echo.
-call :ui_echo "Changing ports for %~1 (example: 1024-1934,1936-65535, default: 1024-65535)" "Изменение портов для %~1 (пример: 1024-1934,1936-65535; по умолчанию: 1024-65535)"
-call :ui_prompt GameFilterRangeInput "Enter ports/ranges: " "Введите порты/диапазоны: "
+echo Changing ports for %~1 (example: 1024-1934,1936-65535, default: 1024-65535)
+set /p "GameFilterRangeInput=Enter ports/ranges: "
 call :validate_game_filter_range "%GameFilterRangeInput%"
 if not defined ValidatedGameFilterRange (
-    call :ui_print PrintRed "Invalid input. Please enter valid ports/ranges." "Неверный ввод. Укажите корректные порты/диапазоны."
+    call :PrintRed "Invalid input. Please enter valid ports/ranges."
     pause
     goto game_switch
 )
@@ -941,77 +876,6 @@ exit /b
 exit /b
 
 
-:: CUSTOM FIX FILTERS ===================
-:load_fix_settings
-set "fixFiltersFile=%~dp0utils\fix_filters.ini"
-set "WarpFilterEnabled=1"
-set "MinecraftFilterEnabled=1"
-set "AutoStrategyEnabled=0"
-set "AutoHostlistEnabled=0"
-set "DNSFilterEnabled=1"
-
-if not exist "%fixFiltersFile%" (
-    >"%fixFiltersFile%" (
-        echo warp=1
-        echo minecraft=1
-        echo autostrategy=0
-        echo autohostlist=0
-        echo dns=1
-    )
-)
-
-for /f "usebackq tokens=1,* delims==" %%A in ("%fixFiltersFile%") do (
-    if /i "%%A"=="warp" set "WarpFilterEnabled=%%B"
-    if /i "%%A"=="minecraft" set "MinecraftFilterEnabled=%%B"
-    if /i "%%A"=="autostrategy" set "AutoStrategyEnabled=%%B"
-    if /i "%%A"=="autohostlist" set "AutoHostlistEnabled=%%B"
-    if /i "%%A"=="dns" set "DNSFilterEnabled=%%B"
-)
-
-if not "%WarpFilterEnabled%"=="0" if not "%WarpFilterEnabled%"=="1" set "WarpFilterEnabled=1"
-if not "%MinecraftFilterEnabled%"=="0" if not "%MinecraftFilterEnabled%"=="1" set "MinecraftFilterEnabled=1"
-if not "%AutoStrategyEnabled%"=="0" if not "%AutoStrategyEnabled%"=="1" set "AutoStrategyEnabled=0"
-if not "%AutoHostlistEnabled%"=="0" if not "%AutoHostlistEnabled%"=="1" set "AutoHostlistEnabled=0"
-if not "%DNSFilterEnabled%"=="0" if not "%DNSFilterEnabled%"=="1" set "DNSFilterEnabled=1"
-
-set "WarpFilterWF="
-set "WarpFilterProfile="
-if "%WarpFilterEnabled%"=="1" (
-    set "WarpFilterWF=,500,1701,4500,8095,2408"
-    set "WarpFilterProfile=--name="WARP UDP" --filter-udp=500,1701,4500,8095,2408 --payload=all --lua-desync=fake:blob=ACTIVE_GAME:repeats=12:payload=all --new"
-)
-
-set "MinecraftFilterWF="
-set "MinecraftFilterProfile="
-if "%MinecraftFilterEnabled%"=="1" (
-    set "MinecraftFilterWF=,25565"
-    set "MinecraftFilterProfile=--name="Minecraft Java" --filter-tcp=25565 --ipset="..\lists\minecraft-servers.txt" --ipset="..\lists\minecraft-domains-resolved.txt" --import=i --payload=all --lua-desync=multisplit:pos=1:seqovl=568:seqovl_pattern=tls_4pda:payload=all --new"
-)
-
-set "DNSFilterTCPWF="
-set "DNSFilterUDPWF="
-set "DNSFilterProfiles="
-if "%DNSFilterEnabled%"=="1" (
-    set "DNSFilterTCPWF=,853,8853"
-    set "DNSFilterUDPWF=,853"
-    set "DNSFilterProfiles=--name="Secure DNS TLS" --filter-tcp=443,853,8853 --hostlist="..\lists\dns-servers.txt" --import=h --payload=tls_client_hello --lua-desync=fake:blob=tls_google:repeats=6 --new --name="Secure DNS QUIC" --filter-udp=443,853 --hostlist="..\lists\dns-servers.txt" --import=h --payload=quic_initial --lua-desync=fake:blob=quic_google:repeats=6 --new"
-)
-
-set "AutoHostlistProfile="
-if "%AutoHostlistEnabled%"=="1" (
-    set "AutoHostlistProfile=--name="AutoHostlist" --filter-tcp=443 --hostlist-auto="..\lists\hostlist-auto.txt" --hostlist-auto-fail-threshold=3 --hostlist-auto-fail-time=60 --hostlist-auto-retrans-threshold=3 --import=h --payload=tls_client_hello --lua-desync=multisplit:pos=1:seqovl=681:seqovl_pattern=tls_google --new"
-)
-
-if not exist "%~dp0lists\hostlist-auto.txt" (
-    if exist "%~dp0lists\hostlist-auto.txt.example" (
-        copy /y "%~dp0lists\hostlist-auto.txt.example" "%~dp0lists\hostlist-auto.txt" >nul
-    ) else (
-        type nul > "%~dp0lists\hostlist-auto.txt"
-    )
-)
-exit /b
-
-
 :: YOUTUBE WS ===========================
 :youtube_ws_status
 set "YoutubeWSFile=%~dp0utils\youtube_ws.enabled"
@@ -1056,10 +920,10 @@ exit /b 0
 :youtube_ws_switch
 cls
 echo.
-call :ui_echo "YouTube WS [!YoutubeWSMode!]" "YouTube WS [!YoutubeWSMode!]"
+echo   YouTube WS [!YoutubeWSMode!]
 echo.
 for /l %%N in (1,1,!YoutubeWSModeCount!) do echo   %%N. !YoutubeWSMode%%N!
-call :ui_echo "   0. Back" "   0. Назад"
+echo   0. Back
 echo.
 set "YoutubeWSChoice="
 set /p "YoutubeWSChoice=Select option (0-!YoutubeWSModeCount!, default: 0): "
@@ -1080,180 +944,11 @@ goto menu
 > "%YoutubeWSFile%" (echo mode=%YoutubeWSMode%) || exit /b 1
 exit /b 0
 
-:update_status_labels
-set "GameFilterStatusDisplay=!GameFilterStatus!"
-set "IPsetStatusDisplay=!IPsetStatus!"
-set "CheckUpdatesStatusDisplay=!CheckUpdatesStatus!"
-set "WarpFilterStatusDisplay=!WarpFilterStatus!"
-set "MinecraftFilterStatusDisplay=!MinecraftFilterStatus!"
-set "AutoStrategyStatusDisplay=!AutoStrategyStatus!"
-set "AutoHostlistStatusDisplay=!AutoHostlistStatus!"
-set "DNSFilterStatusDisplay=!DNSFilterStatus!"
-if /i "%UI_LANG%"=="ru" (
-    if /i "!GameFilterStatus!"=="enabled" set "GameFilterStatusDisplay=включён"
-    if /i "!GameFilterStatus!"=="disabled" set "GameFilterStatusDisplay=выключен"
-    if /i "!IPsetStatus!"=="loaded" set "IPsetStatusDisplay=загружен"
-    if /i "!IPsetStatus!"=="none" set "IPsetStatusDisplay=ограничен"
-    if /i "!IPsetStatus!"=="any" set "IPsetStatusDisplay=все IP"
-    if /i "!CheckUpdatesStatus!"=="enabled" set "CheckUpdatesStatusDisplay=включена"
-    if /i "!CheckUpdatesStatus!"=="disabled" set "CheckUpdatesStatusDisplay=выключена"
-    if /i "!WarpFilterStatus!"=="enabled" set "WarpFilterStatusDisplay=включён"
-    if /i "!WarpFilterStatus!"=="disabled" set "WarpFilterStatusDisplay=выключен"
-    if /i "!MinecraftFilterStatus!"=="enabled" set "MinecraftFilterStatusDisplay=включён"
-    if /i "!MinecraftFilterStatus!"=="disabled" set "MinecraftFilterStatusDisplay=выключен"
-    if /i "!AutoStrategyStatus!"=="enabled" set "AutoStrategyStatusDisplay=включён"
-    if /i "!AutoStrategyStatus!"=="disabled" set "AutoStrategyStatusDisplay=выключен"
-    if /i "!AutoHostlistStatus!"=="enabled" set "AutoHostlistStatusDisplay=включён"
-    if /i "!AutoHostlistStatus!"=="disabled" set "AutoHostlistStatusDisplay=выключен"
-    if /i "!DNSFilterStatus!"=="enabled" set "DNSFilterStatusDisplay=включён"
-    if /i "!DNSFilterStatus!"=="disabled" set "DNSFilterStatusDisplay=выключен"
-)
-exit /b
-
-
-:fix_filters_status
-call :load_fix_settings
-if "%WarpFilterEnabled%"=="1" (set "WarpFilterStatus=enabled") else set "WarpFilterStatus=disabled"
-if "%MinecraftFilterEnabled%"=="1" (set "MinecraftFilterStatus=enabled") else set "MinecraftFilterStatus=disabled"
-if "%AutoStrategyEnabled%"=="1" (set "AutoStrategyStatus=enabled") else set "AutoStrategyStatus=disabled"
-if "%AutoHostlistEnabled%"=="1" (set "AutoHostlistStatus=enabled") else set "AutoHostlistStatus=disabled"
-if "%DNSFilterEnabled%"=="1" (set "DNSFilterStatus=enabled") else set "DNSFilterStatus=disabled"
-exit /b
-
-
-:save_fix_filters
->"%fixFiltersFile%" (
-    echo warp=%WarpFilterEnabled%
-    echo minecraft=%MinecraftFilterEnabled%
-    echo autostrategy=%AutoStrategyEnabled%
-    echo autohostlist=%AutoHostlistEnabled%
-    echo dns=%DNSFilterEnabled%
-)
-exit /b
-
-
-:fix_filters_menu
-chcp 65001 > nul
-cls
-call :fix_filters_status
-call :update_status_labels
-
-call :ui_echo "CUSTOM FIX FILTERS" "ДОПОЛНИТЕЛЬНЫЕ ФИКСЫ"
-echo.
-call :ui_echo "   1. Toggle WARP UDP ports [!WarpFilterStatus!]" "   1. Включить/выключить UDP-порты WARP [!WarpFilterStatusDisplay!]"
-call :ui_echo "      Ports: UDP 500, 1701, 4500, 8095, 2408" "      Порты: UDP 500, 1701, 4500, 8095, 2408"
-call :ui_echo "   2. Toggle Minecraft servers [!MinecraftFilterStatus!]" "   2. Включить/выключить фильтр Minecraft [!MinecraftFilterStatusDisplay!]"
-call :ui_echo "      TCP/25565, IP list and domains from minecraft-domains.txt" "      TCP/25565, IP-список и домены из minecraft-domains.txt"
-call :ui_echo "   3. Refresh Minecraft domain IP addresses" "   3. Обновить IP-адреса доменов Minecraft"
-call :ui_echo "   4. Auto-pick strategy while idle [!AutoStrategyStatus!]" "   4. Автоподбор стратегии в простое [!AutoStrategyStatusDisplay!]"
-call :ui_echo "      Tests strategies only after 15 minutes of user inactivity" "      Проверка после 15 минут бездействия пользователя"
-call :ui_echo "   5. AutoHostlist [!AutoHostlistStatus!]" "   5. AutoHostlist [!AutoHostlistStatusDisplay!]"
-call :ui_echo "      Dynamically learns blocked TCP/443 domains into hostlist-auto.txt" "      Автоматически добавляет заблокированные домены TCP/443 в hostlist-auto.txt"
-call :ui_echo "   6. Toggle secure DNS filter [!DNSFilterStatus!]" "   6. Фильтр защищённого DNS [!DNSFilterStatusDisplay!]"
-call :ui_echo "      DoH TCP/443, DoH3 UDP/443, DoT TCP/853+8853, DoQ UDP/853" "      DoH TCP/443, DoH3 UDP/443, DoT TCP/853+8853, DoQ UDP/853"
-call :ui_echo "      Edit lists/dns-servers.txt" "      Список: lists/dns-servers.txt"
-echo.
-call :ui_echo "   0. Back" "   0. Назад"
-echo.
-set "FixFiltersChoice=0"
-call :ui_prompt FixFiltersChoice "Select option (0-6, default: 0): " "Выберите пункт (0–6, по умолчанию 0): "
-if "!FixFiltersChoice!"=="1" (
-    if "!WarpFilterEnabled!"=="1" (set "WarpFilterEnabled=0") else set "WarpFilterEnabled=1"
-    call :save_fix_filters
-    call :apply_fix_filter_changes
-    goto fix_filters_menu
-)
-if "!FixFiltersChoice!"=="2" (
-    if "!MinecraftFilterEnabled!"=="1" (set "MinecraftFilterEnabled=0") else set "MinecraftFilterEnabled=1"
-    call :save_fix_filters
-    call :apply_fix_filter_changes
-    goto fix_filters_menu
-)
-if "!FixFiltersChoice!"=="3" (
-    call :refresh_minecraft_domains
-    call :ui_print PrintGreen "Resolved Minecraft domain IP addresses: !MinecraftResolvedCount!" "Количество разрешённых IP-адресов Minecraft-доменов: !MinecraftResolvedCount!"
-    pause
-    goto fix_filters_menu
-)
-if "!FixFiltersChoice!"=="4" (
-    if "!AutoStrategyEnabled!"=="1" (set "AutoStrategyEnabled=0") else set "AutoStrategyEnabled=1"
-    call :save_fix_filters
-    call :manage_auto_strategy_task
-    goto fix_filters_menu
-)
-if "!FixFiltersChoice!"=="5" (
-    if "!AutoHostlistEnabled!"=="1" (set "AutoHostlistEnabled=0") else set "AutoHostlistEnabled=1"
-    call :save_fix_filters
-    call :apply_fix_filter_changes
-    goto fix_filters_menu
-)
-if "!FixFiltersChoice!"=="6" (
-    if "!DNSFilterEnabled!"=="1" (set "DNSFilterEnabled=0") else set "DNSFilterEnabled=1"
-    call :save_fix_filters
-    call :apply_fix_filter_changes
-    goto fix_filters_menu
-)
-if "!FixFiltersChoice!"=="0" goto menu
-goto fix_filters_menu
-
-
-:manage_auto_strategy_task
-if "%AutoStrategyEnabled%"=="1" (
-    powershell -NoProfile -Command "$s = Get-Service -Name 'zapret' -ErrorAction SilentlyContinue; if ($s -and $s.Status -eq 'Running') { exit 0 } else { exit 1 }" >nul 2>&1
-    if errorlevel 1 (
-        set "AutoStrategyEnabled=0"
-        call :save_fix_filters
-        powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0utils\manage-auto-strategy-task.ps1" -Action Disable >nul 2>&1
-        call :ui_print PrintYellow "Auto-pick requires the zapret service to be running. Enable it after starting zapret." "Для автоподбора сначала запустите службу zapret, а затем включите эту функцию."
-        pause
-        exit /b
-    )
-    powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0utils\manage-auto-strategy-task.ps1" -Action Enable
-    if errorlevel 1 (
-        set "AutoStrategyEnabled=0"
-        call :save_fix_filters
-        call :ui_print PrintRed "Could not register the idle auto-strategy task; it has been disabled." "Не удалось зарегистрировать задачу автоподбора стратегии; функция отключена."
-    ) else (
-        call :ui_print PrintGreen "Idle auto-strategy task enabled. It checks every 30 minutes." "Автоподбор стратегии в простое включён. Проверка запускается каждые 30 минут."
-    )
-) else (
-    powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0utils\manage-auto-strategy-task.ps1" -Action Disable
-    if errorlevel 1 (
-        call :ui_print PrintYellow "Could not remove the idle auto-strategy task." "Не удалось удалить задачу автоподбора стратегии."
-    ) else (
-        call :ui_print PrintGreen "Idle auto-strategy task disabled." "Автоподбор стратегии в простое отключён."
-    )
-)
-pause
-exit /b
-:apply_fix_filter_changes
-call :load_fix_settings
-echo.
-call :ui_print PrintGreen "Custom fix settings saved." "Настройки дополнительных фиксов сохранены."
-sc query "zapret" >nul 2>&1
-if !errorlevel! equ 0 (
-    set "RebuildFixService=Y"
-    call :ui_prompt RebuildFixService "Zapret service is installed. Rebuild it now with these settings? (Y/N, default Y): " "Zapret установлена как служба. Пересобрать её с этими настройками? (Y/N, по умолчанию Y): "
-    if "!RebuildFixService!"=="" set "RebuildFixService=Y"
-    if /i "!RebuildFixService!"=="Y" goto service_install_existing
-    call :ui_print PrintYellow "The installed service keeps its previous arguments until rebuilt." "Установленная служба сохранит прежние параметры, пока её не пересобрать."
-) else (
-    call :ui_print PrintYellow "Restart any running general*.bat strategy to apply the new settings." "Перезапустите запущенную стратегию general*.bat, чтобы применить новые настройки."
-)
-pause
-exit /b
-
-
-:refresh_minecraft_domains
-set "MinecraftResolvedCount=0"
-for /f "delims=" %%N in ('powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0utils\refresh-minecraft-domains.ps1" 2^>nul') do set "MinecraftResolvedCount=%%N"
-if not exist "%~dp0lists\minecraft-domains-resolved.txt" type nul > "%~dp0lists\minecraft-domains-resolved.txt"
-exit /b
-
 
 :: CHECK UPDATES SWITCH =================
 :check_updates_switch_status
-call :set_ui_codepage
+chcp 437 > nul
+
 set "checkUpdatesFlag=%~dp0utils\check_updates.enabled"
 
 if exist "%checkUpdatesFlag%" (
@@ -1265,14 +960,14 @@ exit /b
 
 
 :check_updates_switch
-call :set_ui_codepage
+chcp 437 > nul
 cls
 
 if not exist "%checkUpdatesFlag%" (
-    call :ui_echo "Enabling check updates..." "Включение проверки обновлений..."
+    echo Enabling check updates...
     echo ENABLED > "%checkUpdatesFlag%"
 ) else (
-    call :ui_echo "Disabling check updates..." "Отключение проверки обновлений..."
+    echo Disabling check updates...
     del /f /q "%checkUpdatesFlag%"
 )
 
@@ -1282,7 +977,7 @@ goto menu
 
 :: REPLACE ACTIVE FAKES =================
 :replace_active_fakes
-call :set_ui_codepage
+chcp 437 > nul
 cls
 
 set "BIN_PATH=%~dp0bin\"
@@ -1295,7 +990,7 @@ set "current_discord_fake=(not found)"
 set "current_game_fake=(not found)"
 
 if not exist "%BIN_PATH%" (
-    call :ui_echo "Error: bin folder not found." "Ошибка: папка bin не найдена."
+    echo Error: bin folder not found.
     pause
     goto menu
 )
@@ -1316,7 +1011,7 @@ for /f "tokens=1,2,3 delims=|" %%A in ('powershell -NoProfile -Command "foreach 
 popd
 
 if !fake_count! EQU 0 (
-    call :ui_echo "No .bin files were found in the bin folder." "В папке bin не найдено файлов .bin."
+    echo No .bin files were found in the bin folder.
     pause
     goto menu
 )
@@ -1328,24 +1023,24 @@ for /l %%N in (1,1,!fake_count!) do (
 
 :replace_active_fakes_prompt
 echo.
-call :ui_echo "Enter the fake type number and the fake file number to replace it with." "Введите номер типа фейка и номер файла, на который его заменить."
-call :ui_echo "Example: 1 4 (replaces Discord UDP with fake file under number 4)" "Пример: 1 4 (заменить Discord UDP фейком под номером 4)"
-call :ui_echo "          2 1 (replaces GameFilter UDP with fake file under number 1)" "          2 1 (заменить GameFilter UDP фейком под номером 1)"
+echo Enter the fake type number and the fake file number to replace it with.
+echo Example: 1 4 (replaces Discord UDP with fake file under number 4)
+echo          2 1 (replaces GameFilter UDP with fake file under number 1)
 echo.
-call :ui_echo "Press ENTER or 0 to return." "Нажмите ENTER или 0 для возврата."
+echo   ----------------------------------------
 echo.
-call :ui_echo "   ----------------------------------------" "   ----------------------------------------"
+echo Fake types:
+echo   1. Discord UDP     (current: !current_discord_fake!)
+echo   2. GameFilter UDP  (current: !current_game_fake!)
 echo.
-call :ui_echo "Fake types:" "Типы фейков:"
-call :ui_echo "   1. Discord UDP     (current: !current_discord_fake!)" "   1. Discord UDP     (сейчас: !current_discord_fake!)"
-call :ui_echo "   2. GameFilter UDP  (current: !current_game_fake!)" "   2. GameFilter UDP  (сейчас: !current_game_fake!)"
-echo.
-call :ui_echo "Fake files:" "Файлы фейков:"
+echo Fake files:
 for /l %%N in (1,1,!fake_count!) do echo   %%N. !fake_name%%N!
+echo.
+echo   0. Back (or press Enter)
 echo.
 
 set "replace_choice="
-call :ui_prompt replace_choice "Enter choice: " "Введите выбор: "
+set /p "replace_choice=Enter choice: "
 if not defined replace_choice goto menu
 if "!replace_choice!"=="0" goto menu
 
@@ -1362,7 +1057,7 @@ if "!fake_type!"=="1" (
 ) else if "!fake_type!"=="2" (
     set "active_file=%BIN_PATH%ACTIVE_GAME_UDP.bin"
 ) else (
-    call :ui_echo "Invalid fake type." "Неверный тип фейка."
+    echo Invalid fake type.
     pause
     cls
     goto replace_active_fakes_prompt
@@ -1371,7 +1066,7 @@ if "!fake_type!"=="1" (
 set "source_file="
 for /l %%N in (1,1,!fake_count!) do if "%%N"=="!fake_number!" set "source_file=!fake_file%%N!"
 if not defined source_file (
-    call :ui_echo "Invalid fake file number." "Неверный номер файла фейка."
+    echo Invalid fake file number.
     pause
     cls
     goto replace_active_fakes_prompt
@@ -1380,9 +1075,9 @@ if not defined source_file (
 del /f /q "!active_file!" >nul 2>&1
 copy /y "!source_file!" "!active_file!" >nul
 if errorlevel 1 (
-    call :ui_echo "Failed to replace the active fake file." "Не удалось заменить активный файл фейка."
+    echo Failed to replace the active fake file.
 ) else (
-    call :ui_echo "Active fake file replaced successfully." "Активный файл фейка успешно заменён."
+    echo Active fake file replaced successfully.
     for /l %%N in (1,1,!fake_count!) do if "%%N"=="!fake_number!" (
         if "!fake_type!"=="1" set "current_discord_fake=!fake_name%%N!"
         if "!fake_type!"=="2" set "current_game_fake=!fake_name%%N!"
@@ -1395,7 +1090,8 @@ goto replace_active_fakes_prompt
 
 :: IPSET SWITCH =======================
 :ipset_switch_status
-call :set_ui_codepage
+chcp 437 > nul
+
 set "listFile=%~dp0lists\ipset-all.txt"
 for /f %%i in ('type "%listFile%" 2^>nul ^| find /c /v ""') do set "lineCount=%%i"
 
@@ -1413,14 +1109,14 @@ exit /b
 
 
 :ipset_switch
-call :set_ui_codepage
+chcp 437 > nul
 cls
 
 set "listFile=%~dp0lists\ipset-all.txt"
 set "backupFile=%listFile%.backup"
 
 if "%IPsetStatus%"=="loaded" (
-    call :ui_echo "Switching to none mode..." "Переключение в режим none..."
+    echo Switching to none mode...
     
     if not exist "%backupFile%" (
         ren "%listFile%" "ipset-all.txt.backup"
@@ -1434,20 +1130,20 @@ if "%IPsetStatus%"=="loaded" (
     )
     
 ) else if "%IPsetStatus%"=="none" (
-    call :ui_echo "Switching to any mode..." "Переключение в режим any..."
+    echo Switching to any mode...
     
     >"%listFile%" (
         rem Creating empty file
     )
     
 ) else if "%IPsetStatus%"=="any" (
-    call :ui_echo "Switching to loaded mode..." "Переключение в режим loaded..."
+    echo Switching to loaded mode...
     
     if exist "%backupFile%" (
         del /f /q "%listFile%"
         ren "%backupFile%" "ipset-all.txt"
     ) else (
-        call :ui_echo "Error: no backup to restore. Update list from service menu first" "Ошибка: резервная копия отсутствует. Сначала обновите список через меню службы"
+        echo Error: no backup to restore. Update list from service menu first
         pause
         goto menu
     )
@@ -1460,13 +1156,18 @@ goto menu
 
 :: IPSET UPDATE =======================
 :ipset_update
-call :set_ui_codepage
+chcp 437 > nul
 cls
 
 set "listFile=%~dp0lists\ipset-all.txt"
 set "url=https://raw.githubusercontent.com/Flowseal/zapret-discord-youtube/refs/heads/main/.service/ipset-service.txt"
 
-call :ui_echo "Updating ipset-all..." "Обновление ipset-all..."
+call :ipset_switch_status
+if /i not "!IPsetStatus!"=="loaded" (
+    call :PrintYellow "[WARNING] A successful update will reset the IPSet filter from '!IPsetStatus!' to 'loaded'."
+)
+
+echo Updating ipset-all...
 
 if exist "%SystemRoot%\System32\curl.exe" (
     curl --version | find "libcurl/7"
@@ -1485,7 +1186,7 @@ if exist "%SystemRoot%\System32\curl.exe" (
         "if ($res.StatusCode -eq 200) { $res.Content | Out-File -FilePath $out -Encoding UTF8 } else { exit 1 }"
 )
 
-call :ui_echo "Finished" "Завершено"
+echo Finished
 
 pause
 goto menu
@@ -1493,7 +1194,7 @@ goto menu
 
 :: HOSTS UPDATE =======================
 :hosts_update
-call :set_ui_codepage
+chcp 437 > nul
 cls
 
 set "hostsFile=%SystemRoot%\System32\drivers\etc\hosts"
@@ -1504,7 +1205,7 @@ set "needsUpdate=0"
 set "cacheBuster=%RANDOM%%RANDOM%%RANDOM%"
 set "requestUrl=%hostsUrl%?t=%cacheBuster%"
 
-call :ui_echo "Checking hosts file..." "Проверка файла Hosts..."
+echo Checking hosts file...
 
 if exist "%SystemRoot%\System32\curl.exe" (
     curl -L -s -f -o "%tempFile%" "%requestUrl%"
@@ -1516,8 +1217,8 @@ if exist "%SystemRoot%\System32\curl.exe" (
         "if ($res.StatusCode -eq 200) { $res.Content | Out-File -FilePath $out -Encoding UTF8 } else { exit 1 }"
 )
 if not exist "%tempFile%" (
-    call :ui_print PrintRed "Failed to download hosts file from repository" "Не удалось загрузить файл Hosts из репозитория"
-    call :ui_print PrintYellow "Copy hosts file manually from %hostsUrl%" "Скопируйте файл Hosts вручную отсюда: %hostsUrl%"
+    call :PrintRed "Failed to download hosts file from repository"
+    call :PrintYellow "Copy hosts file manually from %hostsUrl%"
     pause
     goto menu
 )
@@ -1533,25 +1234,25 @@ for /f "usebackq delims=" %%a in ("%tempFile%") do (
 
 findstr /C:"!firstLine!" "%hostsFile%" >nul 2>&1
 if !errorlevel! neq 0 (
-    call :ui_echo "First line from repository not found in hosts file" "Первая строка из репозитория не найдена в файле Hosts"
+    echo First line from repository not found in hosts file
     set "needsUpdate=1"
 )
 
 findstr /C:"!lastLine!" "%hostsFile%" >nul 2>&1
 if !errorlevel! neq 0 (
-    call :ui_echo "Last line from repository not found in hosts file" "Последняя строка из репозитория не найдена в файле Hosts"
+    echo Last line from repository not found in hosts file
     set "needsUpdate=1"
 )
 
 if "%needsUpdate%"=="1" (
     echo:
-    call :ui_print PrintYellow "Hosts file needs to be updated" "Файл Hosts необходимо обновить"
-    call :ui_print PrintYellow "Please manually copy the content from the downloaded file to your hosts file" "Скопируйте содержимое загруженного файла в системный файл Hosts вручную"
+    call :PrintYellow "Hosts file needs to be updated"
+    call :PrintYellow "Please manually copy the content from the downloaded file to your hosts file"
     
     start notepad "%tempFile%"
     explorer /select,"%hostsFile%"
 ) else (
-    call :ui_print PrintGreen "Hosts file is up to date" "Файл Hosts актуален"
+    call :PrintGreen "Hosts file is up to date"
     if exist "%tempFile%" del /f /q "%tempFile%"
 )
 
@@ -1562,20 +1263,20 @@ goto menu
 
 :: RUN TESTS =============================
 :run_tests
-call :set_ui_codepage
+chcp 437 >nul
 cls
 
 :: Require PowerShell 3.0+
 powershell -NoProfile -Command "if ($PSVersionTable -and $PSVersionTable.PSVersion -and $PSVersionTable.PSVersion.Major -ge 3) { exit 0 } else { exit 1 }" >nul 2>&1
 if %errorLevel% neq 0 (
-    call :ui_echo "PowerShell 3.0 or newer is required." "Требуется PowerShell 3.0 или новее."
-    call :ui_echo "Please upgrade PowerShell and rerun this script." "Обновите PowerShell и запустите этот скрипт повторно."
+    echo PowerShell 3.0 or newer is required.
+    echo Please upgrade PowerShell and rerun this script.
     echo.
     pause
     goto menu
 )
 
-call :ui_echo "Starting configuration tests in PowerShell window..." "Запуск тестирования конфигураций в окне PowerShell..."
+echo Starting configuration tests in PowerShell window...
 echo.
 start "" powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0utils\test zapret.ps1"
 pause
@@ -1585,9 +1286,7 @@ goto menu
 :: Get strategy name
 :get_strategy_name
 set "CurrentStrategy="
-for /f "tokens=2*" %%A in ('reg query "HKLM\System\CurrentControlSet\Services\zapret" /v zapret-discord-youtube 2^>nul') do (
-    if /i "!UI_LANG!"=="ru" (set "CurrentStrategy=Стратегия: %%B") else set "CurrentStrategy=Strategy: %%B"
-)
+for /f "tokens=2*" %%A in ('reg query "HKLM\System\CurrentControlSet\Services\zapret" /v zapret-discord-youtube 2^>nul') do set "CurrentStrategy=Strategy: %%B"
 exit /b
 
 
@@ -1601,12 +1300,12 @@ set "discordCacheDir=%~3"
 
 tasklist /FI "IMAGENAME eq !discordProcess!" 2>nul | findstr /I /C:"!discordProcess!" >nul
 if !errorlevel! equ 0 (
-    call :ui_echo " !discordName! is running, closing..." " !discordName! запущен, закрытие..."
+    echo !discordName! is running, closing...
     taskkill /IM "!discordProcess!" /F >nul 2>&1
     if !errorlevel! equ 0 (
-        call :ui_print PrintGreen "!discordName! was successfully closed" "!discordName! успешно закрыт"
+        call :PrintGreen "!discordName! was successfully closed"
     ) else (
-        call :ui_print PrintRed "Unable to close !discordName!" "Не удалось закрыть !discordName!"
+        call :PrintRed "Unable to close !discordName!"
     )
 )
 
@@ -1616,12 +1315,12 @@ if exist "!discordCacheDir!\" (
         if exist "!dirPath!\" (
             rd /s /q "!dirPath!" >nul 2>&1
             if exist "!dirPath!\" (
-                call :ui_print PrintRed "Failed to delete !dirPath!" "Не удалось удалить !dirPath!"
+                call :PrintRed "Failed to delete !dirPath!"
             ) else (
-                call :ui_print PrintGreen "Successfully deleted !dirPath!" "Успешно удалено: !dirPath!"
+                call :PrintGreen "Successfully deleted !dirPath!"
             )
         ) else (
-            call :ui_print PrintRed "!dirPath! does not exist" "Путь !dirPath! не существует"
+            call :PrintRed "!dirPath! does not exist"
         )
     )
 )
@@ -1644,8 +1343,8 @@ exit /b
 :check_command
 where %1 >nul 2>&1
 if %errorLevel% neq 0 (
-    call :ui_echo "[ERROR] %1 not found in PATH" "[ОШИБКА] %1 не найден в PATH"
-    call :ui_echo "Fix your PATH variable with instructions here https://github.com/Flowseal/zapret-discord-youtube/issues/7490" "Исправьте переменную PATH по инструкции: https://github.com/Flowseal/zapret-discord-youtube/issues/7490"
+    echo [ERROR] %1 not found in PATH
+    echo Fix your PATH variable with instructions here https://github.com/Flowseal/zapret-discord-youtube/issues/7490
     pause
     exit /b 1
 )
@@ -1657,61 +1356,8 @@ set "extracted=1"
 if not exist "%~dp0bin\" set "extracted=0"
 
 if "%extracted%"=="0" (
-    call :ui_echo "Zapret must be extracted from archive first or bin folder not found for some reason" "Сначала распакуйте Zapret из архива или проверьте наличие папки bin"
+    echo Zapret must be extracted from archive first or bin folder not found for some reason
     pause
     exit
 )
 exit /b 0
-
-
-:external_load_fix_settings
-call :load_fix_settings
-if "%MinecraftFilterEnabled%"=="1" call :refresh_minecraft_domains
-exit /b
-
-
-:external_install_strategy_auto
-if /i not "%~3"=="admin" exit /b 2
-setlocal EnableDelayedExpansion
-cd /d "%~dp0"
-set "BIN_PATH=%~dp0bin\"
-set "LISTS_PATH=%~dp0lists\"
-call :load_user_lists
-set "selectedFile="
-for %%F in ("%~dp0general*.bat") do (
-    if /i "%%~nxF"=="%~2" set "selectedFile=%%~fF"
-)
-if not defined selectedFile exit /b 2
-set "AUTO_INSTALL_NONINTERACTIVE=1"
-goto service_install_prepare
-
-
-:set_ui_codepage
-if /i "%UI_LANG%"=="ru" (chcp 65001 >nul) else (chcp 437 >nul)
-exit /b
-
-:ui_echo
-setlocal EnableDelayedExpansion
-set "UI_MSG_EN=%~1"
-set "UI_MSG_RU=%~2"
-if /i "!UI_LANG!"=="ru" (
-    echo(!UI_MSG_RU!
-) else (
-    echo(!UI_MSG_EN!
-)
-endlocal
-exit /b
-
-:ui_print
-set "UI_COLOR=%~1"
-set "UI_MSG_EN=%~2"
-set "UI_MSG_RU=%~3"
-if /i "%UI_LANG%"=="ru" (call :%UI_COLOR% "%UI_MSG_RU%") else call :%UI_COLOR% "%UI_MSG_EN%"
-exit /b
-
-:ui_prompt
-set "UI_PROMPT_EN=%~2"
-set "UI_PROMPT_RU=%~3"
-if /i "%UI_LANG%"=="ru" (set "UI_PROMPT=%UI_PROMPT_RU%") else set "UI_PROMPT=%UI_PROMPT_EN%"
-set /p "%~1=%UI_PROMPT%"
-exit /b
