@@ -281,6 +281,7 @@ if not defined selectedFile (
 
 :: Parsing args
 call :youtube_ws_status
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0utils\refresh-minecraft-domains.ps1" >nul 2>&1
 set "args=--chdir"
 set "capture=0"
 set QUOTE="
