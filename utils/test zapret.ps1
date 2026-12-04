@@ -19,7 +19,7 @@ function Get-IpsetStatus {
 function Wait-WinwsReady {
     $timer = [Diagnostics.Stopwatch]::StartNew()
     while ($timer.ElapsedMilliseconds -lt 5000) {
-        if (Get-Process -Name "winws" -ErrorAction SilentlyContinue) {
+        if (Get-Process -Name "winws2" -ErrorAction SilentlyContinue) {
             Start-Sleep -Milliseconds 300
             return $true
         }
@@ -587,13 +587,13 @@ if (-not $batFiles -or $batFiles.Count -eq 0) {
 
 # Stop winws
 function Stop-Zapret {
-    Get-Process -Name "winws" -ErrorAction SilentlyContinue | Stop-Process -Force
+    Get-Process -Name "winws2" -ErrorAction SilentlyContinue | Stop-Process -Force
 }
 
 # Capture/restore running winws instances to return user ipset/config
 function Get-WinwsSnapshot {
     try {
-        return Get-CimInstance Win32_Process -Filter "Name='winws.exe'" |
+        return Get-CimInstance Win32_Process -Filter "Name='winws2.exe'" |
             Select-Object ProcessId, CommandLine, ExecutablePath
     } catch {
         return @()
@@ -679,7 +679,7 @@ try {
     
     # Wait init
     if (-not (Wait-WinwsReady)) {
-        Write-Host "  > Strategy failed to start (winws process not found). Skipping..." -ForegroundColor Red
+        Write-Host "  > Strategy failed to start (winws2 process not found). Skipping..." -ForegroundColor Red
         if (-not $proc.HasExited) { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue }
         continue
     }

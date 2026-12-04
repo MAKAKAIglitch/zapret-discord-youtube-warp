@@ -8,7 +8,7 @@ $logFile = Join-Path $utilsDir 'auto-strategy.log'
 $lastRunFile = Join-Path $utilsDir 'auto-strategy.last-run.txt'
 $lockFile = Join-Path $utilsDir 'auto-strategy.lock'
 $serviceBat = Join-Path $root 'service.bat'
-$winwsExe = Join-Path $root 'bin\winws.exe'
+$winwsExe = Join-Path $root 'bin\winws2.exe'
 $hostlistFile = Join-Path $listsDir 'hostlist-auto.txt'
 $hostlistBackup = Join-Path $env:TEMP ('zapret-hostlist-auto-' + [guid]::NewGuid().ToString('N') + '.txt')
 $serviceStopped = $false
@@ -137,7 +137,7 @@ function Restore-HostlistSnapshot {
 function Stop-CandidateWinws {
     # The worker refuses to start if any unrelated winws instance is present.
     try {
-        $processes = @(Get-CimInstance Win32_Process -Filter "Name='winws.exe'" -ErrorAction SilentlyContinue)
+        $processes = @(Get-CimInstance Win32_Process -Filter "Name='winws2.exe'" -ErrorAction SilentlyContinue)
         foreach ($process in $processes) {
             if ($process.ExecutablePath -and
                 [string]::Equals($process.ExecutablePath, $winwsExe, [StringComparison]::OrdinalIgnoreCase)) {
@@ -289,7 +289,7 @@ try {
 
 try {
     if (-not (Test-Path -LiteralPath $serviceBat) -or -not (Test-Path -LiteralPath $winwsExe)) {
-        Write-Log 'Skipped: service.bat or bin\winws.exe is missing.'
+        Write-Log 'Skipped: service.bat or bin\winws2.exe is missing.'
         return
     }
     if (-not (Test-IdleEnough -CheckNetwork)) { return }
@@ -313,7 +313,7 @@ try {
         Write-Log 'Skipped: another strategy test has switched the IPSet list.'
         return
     }
-    $runningWinws = @(Get-CimInstance Win32_Process -Filter "Name='winws.exe'" -ErrorAction SilentlyContinue)
+    $runningWinws = @(Get-CimInstance Win32_Process -Filter "Name='winws2.exe'" -ErrorAction SilentlyContinue)
     if ($runningWinws.Count -ne 1 -or
         -not [string]::Equals($runningWinws[0].ExecutablePath, $winwsExe, [StringComparison]::OrdinalIgnoreCase)) {
         Write-Log "Skipped: expected exactly one zapret winws instance; found $($runningWinws.Count)."
@@ -354,7 +354,7 @@ try {
 
     $stopDeadline = (Get-Date).AddSeconds(10)
     do {
-        $left = @(Get-CimInstance Win32_Process -Filter "Name='winws.exe'" -ErrorAction SilentlyContinue)
+        $left = @(Get-CimInstance Win32_Process -Filter "Name='winws2.exe'" -ErrorAction SilentlyContinue)
         if ($left.Count -eq 0) { break }
         Start-Sleep -Milliseconds 250
     } while ((Get-Date) -lt $stopDeadline)
@@ -379,7 +379,7 @@ try {
         $ready = $false
         $readyDeadline = (Get-Date).AddSeconds(8)
         do {
-            $candidateProcesses = @(Get-CimInstance Win32_Process -Filter "Name='winws.exe'" -ErrorAction SilentlyContinue |
+            $candidateProcesses = @(Get-CimInstance Win32_Process -Filter "Name='winws2.exe'" -ErrorAction SilentlyContinue |
                 Where-Object { $_.ExecutablePath -and [string]::Equals($_.ExecutablePath, $winwsExe, [StringComparison]::OrdinalIgnoreCase) })
             if ($candidateProcesses.Count -eq 1) { $ready = $true; break }
             Start-Sleep -Milliseconds 250

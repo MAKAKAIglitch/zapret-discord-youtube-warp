@@ -1,5 +1,5 @@
 @echo off
-set "LOCAL_VERSION=1.10.4"
+set "LOCAL_VERSION=2.0.0-warp.1"
 
 :: External commands
 if "%~1"=="status_zapret" (
@@ -24,6 +24,11 @@ if "%~1"=="check_updates" (
 
 if "%~1"=="load_game_filter" (
     call :game_switch_status
+    exit /b
+)
+
+if "%~1"=="load_youtube_ws" (
+    call :youtube_ws_status
     exit /b
 )
 
@@ -69,6 +74,7 @@ call :ipset_switch_status
 call :game_switch_status
 call :check_updates_switch_status
 call :fix_filters_status
+call :youtube_ws_status
 call :update_status_labels
 call :get_strategy_name
 
@@ -98,13 +104,14 @@ echo.
 call :ui_echo "   :: TOOLS" "   :: ИНСТРУМЕНТЫ"
 call :ui_echo "      11. Run Diagnostics" "      11. Диагностика"
 call :ui_echo "      12. Run Tests" "      12. Тесты"
-call :ui_echo "      13. Custom Fixes (WARP/Minecraft/Auto) [WARP: !WarpFilterStatus!, Minecraft: !MinecraftFilterStatus!, Auto pick: !AutoStrategyStatus!, AutoHostlist: !AutoHostlistStatus!, DNS: !DNSFilterStatus!]" "      13. Доп. фиксы (WARP/Minecraft/авто) [WARP: !WarpFilterStatus!, Minecraft: !MinecraftFilterStatus!, Автовыбор: !AutoStrategyStatus!, AutoHostlist: !AutoHostlistStatus!, DNS: !DNSFilterStatus!]"
+call :ui_echo "      13. Custom Fixes (WARP/Minecraft/Auto) [WARP: !WarpFilterStatus!, Minecraft: !MinecraftFilterStatus!, Auto pick: !AutoStrategyStatus!, AutoHostlist: !AutoHostlistStatus!, DNS: !DNSFilterStatus!]" "      13. Доп. фиксы (WARP/Minecraft/авто) [WARP: !WarpFilterStatus!, Minecraft: !MinecraftFilterStatus!, Автовыбор: !AutoHostlistStatus!, DNS: !DNSFilterStatus!]"
+call :ui_echo "      14. YouTube WS [!YoutubeWSMode!]" "      14. YouTube WS [!YoutubeWSMode!]"
 echo.
 call :ui_echo "   ----------------------------------------" "   ----------------------------------------"
 call :ui_echo "      0. Exit" "      0. Выход"
 echo.
 
-call :ui_prompt menu_choice "   Select option (0-13): " "   Выберите пункт (0–13): "
+call :ui_prompt menu_choice "   Select option (0-14): " "   Выберите пункт (0–14): "
 
 if "%menu_choice%"=="1" goto service_install
 if "%menu_choice%"=="2" goto service_remove
@@ -119,6 +126,7 @@ if "%menu_choice%"=="10" goto service_check_updates
 if "%menu_choice%"=="11" goto service_diagnostics
 if "%menu_choice%"=="12" goto run_tests
 if "%menu_choice%"=="13" goto fix_filters_menu
+if "%menu_choice%"=="14" goto youtube_ws_switch
 if "%menu_choice%"=="0" exit /b
 goto menu
 
@@ -166,11 +174,11 @@ if not exist "%BIN_PATH%\*.sys" (
 )
 echo:
 
-tasklist /FI "IMAGENAME eq winws.exe" | find /I "winws.exe" > nul
+tasklist /FI "IMAGENAME eq winws2.exe" | find /I "winws2.exe" > nul
 if !errorlevel!==0 (
-    call :ui_print PrintGreen "Bypass (winws.exe) is RUNNING." "Обход (winws.exe) ЗАПУЩЕН."
+    call :ui_print PrintGreen "Bypass (winws2.exe) is RUNNING." "Обход (winws2.exe) ЗАПУЩЕН."
 ) else (
-    call :ui_print PrintRed "Bypass (winws.exe) is NOT running." "Обход (winws.exe) НЕ запущен."
+    call :ui_print PrintRed "Bypass (winws2.exe) is NOT running." "Обход (winws2.exe) НЕ запущен."
 )
 
 pause
@@ -214,9 +222,9 @@ if !errorlevel!==0 (
     call :ui_echo "Service %SRVCNAME% is not installed." "Служба %SRVCNAME% не установлена."
 )
 
-tasklist /FI "IMAGENAME eq winws.exe" | find /I "winws.exe" > nul
+tasklist | findstr /I /L /C:"winws.exe" /C:"winws2.exe" > nul
 if !errorlevel!==0 (
-    taskkill /IM winws.exe /F > nul
+    taskkill /IM winws.exe /IM winws2.exe /F > nul 2>&1
 )
 
 sc query "WinDivert" >nul 2>&1
@@ -298,123 +306,89 @@ if not exist "!selectedFile!" (
 goto service_install_prepare
 
 :service_install_prepare
+call :game_switch_status
 call :load_fix_settings
 call :refresh_minecraft_domains
+call :youtube_ws_status
+
+set "BIN_PATH=%~dp0bin\"
+set "LISTS_PATH=%~dp0lists\"
+set "BIN=%~dp0bin\"
+set "LISTS=%~dp0lists\"
+set "LUA=%~dp0lua\"
 set "ZAPRET_STRATEGY_SOURCE=!selectedFile!"
 set "ZAPRET_STRATEGY_TEMP=%TEMP%\zapret_strategy_!RANDOM!_!RANDOM!.bat"
-set "ZAPRET_MINECRAFT_FILTER_WF=!MinecraftFilterWF!"
 set "ZAPRET_WARP_FILTER_WF=!WarpFilterWF!"
-set "ZAPRET_MINECRAFT_FILTER_SKIP=!MinecraftFilterSkip!"
-set "ZAPRET_WARP_FILTER_SKIP=!WarpFilterSkip!"
-set "ZAPRET_AUTOHOSTLIST_SKIP=!AutoHostlistSkip!"
+set "ZAPRET_MINECRAFT_FILTER_WF=!MinecraftFilterWF!"
 set "ZAPRET_DNS_FILTER_TCP_WF=!DNSFilterTCPWF!"
 set "ZAPRET_DNS_FILTER_UDP_WF=!DNSFilterUDPWF!"
-set "ZAPRET_DNS_FILTER_ARGS=!DNSFilterArgs!"
+set "ZAPRET_WARP_FILTER_PROFILE=!WarpFilterProfile!"
+set "ZAPRET_MINECRAFT_FILTER_PROFILE=!MinecraftFilterProfile!"
+set "ZAPRET_DNS_FILTER_PROFILES=!DNSFilterProfiles!"
+set "ZAPRET_AUTOHOSTLIST_PROFILE=!AutoHostlistProfile!"
+set "ZAPRET_YOUTUBE_WS_OPTIONS=!YoutubeWSOptions!"
+set "ZAPRET_YOUTUBE_WS_PROFILE=!YoutubeWSProfile!"
 powershell -NoProfile -Command ^
     "$strategyText = [System.IO.File]::ReadAllText($env:ZAPRET_STRATEGY_SOURCE);" ^
-    "$strategyText = $strategyText.Replace(([string][char]37 + 'MinecraftFilterWF' + [string][char]37), [string]$env:ZAPRET_MINECRAFT_FILTER_WF);" ^
     "$strategyText = $strategyText.Replace(([string][char]37 + 'WarpFilterWF' + [string][char]37), [string]$env:ZAPRET_WARP_FILTER_WF);" ^
-    "$strategyText = $strategyText.Replace(([string][char]37 + 'MinecraftFilterSkip' + [string][char]37), [string]$env:ZAPRET_MINECRAFT_FILTER_SKIP);" ^
-    "$strategyText = $strategyText.Replace(([string][char]37 + 'WarpFilterSkip' + [string][char]37), [string]$env:ZAPRET_WARP_FILTER_SKIP);" ^
-    "$strategyText = $strategyText.Replace(([string][char]37 + 'AutoHostlistSkip' + [string][char]37), [string]$env:ZAPRET_AUTOHOSTLIST_SKIP);" ^
+    "$strategyText = $strategyText.Replace(([string][char]37 + 'MinecraftFilterWF' + [string][char]37), [string]$env:ZAPRET_MINECRAFT_FILTER_WF);" ^
     "$strategyText = $strategyText.Replace(([string][char]37 + 'DNSFilterTCPWF' + [string][char]37), [string]$env:ZAPRET_DNS_FILTER_TCP_WF);" ^
     "$strategyText = $strategyText.Replace(([string][char]37 + 'DNSFilterUDPWF' + [string][char]37), [string]$env:ZAPRET_DNS_FILTER_UDP_WF);" ^
-    "$strategyText = $strategyText.Replace(([string][char]37 + 'DNSFilterArgs' + [string][char]37), [string]$env:ZAPRET_DNS_FILTER_ARGS);" ^
+    "$strategyText = $strategyText.Replace(([string][char]37 + 'WarpFilterProfile' + [string][char]37), [string]$env:ZAPRET_WARP_FILTER_PROFILE);" ^
+    "$strategyText = $strategyText.Replace(([string][char]37 + 'MinecraftFilterProfile' + [string][char]37), [string]$env:ZAPRET_MINECRAFT_FILTER_PROFILE);" ^
+    "$strategyText = $strategyText.Replace(([string][char]37 + 'DNSFilterProfiles' + [string][char]37), [string]$env:ZAPRET_DNS_FILTER_PROFILES);" ^
+    "$strategyText = $strategyText.Replace(([string][char]37 + 'AutoHostlistProfile' + [string][char]37), [string]$env:ZAPRET_AUTOHOSTLIST_PROFILE);" ^
+    "$strategyText = $strategyText.Replace(([string][char]37 + 'YoutubeWSOptions' + [string][char]37), [string]$env:ZAPRET_YOUTUBE_WS_OPTIONS);" ^
+    "$strategyText = $strategyText.Replace(([string][char]37 + 'YoutubeWSProfile' + [string][char]37), [string]$env:ZAPRET_YOUTUBE_WS_PROFILE);" ^
     "[System.IO.File]::WriteAllText($env:ZAPRET_STRATEGY_TEMP, $strategyText, [System.Text.UTF8Encoding]::new($false))"
 if not exist "!ZAPRET_STRATEGY_TEMP!" (
-    call :ui_print PrintRed "Failed to prepare strategy using the current fix settings." "Не удалось подготовить стратегию с текущими настройками фиксов."
+    call :ui_print PrintRed "Failed to prepare Zapret2 strategy with current fix settings." "Не удалось подготовить стратегию Zapret2 с текущими настройками."
     pause
     goto menu
 )
 
-:: Args that should be followed by value
-set "args_with_value=sni host altorder"
-
-:: Parsing args (mergeargs: 2=start param|3=arg with value|1=params args|0=default)
-set "args="
+set "args=--chdir"
 set "capture=0"
-set "mergeargs=0"
-set "BIN=%~dp0bin\"
-set "LISTS=%~dp0lists\"
 set QUOTE="
-
-for /f "tokens=*" %%a in ('type "!ZAPRET_STRATEGY_TEMP!"') do (
+for /f "usebackq tokens=*" %%a in ("!ZAPRET_STRATEGY_TEMP!") do (
     set "line=%%a"
-    call set "line=%%line:^!=EXCL_MARK%%"
-    call set "line=!line!"
-
-    echo !line! | findstr /i "winws.exe" >nul
-    if not errorlevel 1 (
-        set "capture=1"
+    if !capture!==0 if /i "!line:~0,6!"=="start " (
+        set "tail=!line:*winws2.exe"=!"
+        if not "!tail!"=="!line!" (
+            set "line=!tail!"
+            set "capture=1"
+        )
     )
-
     if !capture!==1 (
-        if not defined args (
-            set "line=!line:*winws.exe"=!"
+        if "!line:~-1!"=="^" (
+            set "line=!line:~0,-1!"
+        ) else (
+            set "capture=2"
         )
-
-        set "temp_args="
-        for %%i in (!line!) do (
-            set "arg=%%i"
-
-            if not "!arg!"=="^" if not "!arg!"=="^^" (
-                if "!arg:~0,2!" EQU "--" if not !mergeargs!==0 (
-                    set "mergeargs=0"
-                )
-
-                if "!arg:~0,1!" EQU "!QUOTE!" (
-                    set "arg=!arg:~1,-1!"
-
-                    echo !arg! | findstr ":" >nul
-                    if !errorlevel!==0 (
-                        set "arg=\!QUOTE!!arg!\!QUOTE!"
-                    ) else if "!arg:~0,1!"=="@" (
-                        set "arg=\!QUOTE!@%~dp0!arg:~1!\!QUOTE!"
-                    ) else (
-                        set "arg=\!QUOTE!%~dp0!arg!\!QUOTE!"
-                    )
-                )
-
-                if !mergeargs!==1 (
-                    set "temp_args=!temp_args!,!arg!"
-                ) else if !mergeargs!==3 (
-                    set "temp_args=!temp_args!=!arg!"
-                    set "mergeargs=1"
-                ) else (
-                    set "temp_args=!temp_args! !arg!"
-                )
-
-                if "!arg:~0,2!" EQU "--" (
-                    set "mergeargs=2"
-                ) else if !mergeargs! GEQ 1 (
-                    if !mergeargs!==2 set "mergeargs=1"
-
-                    for %%x in (!args_with_value!) do (
-                        if /i "%%x"=="!arg!" (
-                            set "mergeargs=3"
-                        )
-                    )
-                )
-            )
-        )
-
-        if not "!temp_args!"=="" (
-            set "args=!args! !temp_args!"
-        )
+        if "!line:~0,1!"==" " set "line=!line:~1!"
+        if "!line:~-1!"==" " set "line=!line:~0,-1!"
+        set "line=!line:%%BIN%%=.\!"
+        set "line=!line:%%LISTS%%=..\lists\!"
+        set "line=!line:%%LUA%%=..\lua\!"
+        set "line=!line:%%GameFilterTCP%%=%GameFilterTCP%!"
+        set "line=!line:%%GameFilterUDP%%=%GameFilterUDP%!"
+        set "args=!args! !line!"
     )
 )
+if not "!capture!"=="2" (
+    echo Could not read the winws2 command from "!selectedFile!".
+    if exist "!ZAPRET_STRATEGY_TEMP!" del /f /q "!ZAPRET_STRATEGY_TEMP!" >nul 2>&1
+    pause
+    goto menu
+)
+set "ARGS=!args:%QUOTE%=\\%QUOTE%!"
 
-:: Creating service with parsed args
 call :tcp_enable
-
-set ARGS=%args%
-call set "ARGS=%%ARGS:EXCL_MARK=^!%%"
 call :ui_echo "Final args: !ARGS!" "Итоговые аргументы: !ARGS!"
 set SRVCNAME=zapret
-
 net stop %SRVCNAME% >nul 2>&1
 sc delete %SRVCNAME% >nul 2>&1
-sc create %SRVCNAME% binPath= "\"%BIN_PATH%winws.exe\" !ARGS!" DisplayName= "zapret" start= auto
+sc create %SRVCNAME% binPath= "\\!BIN_PATH!winws2.exe\\" !ARGS!" DisplayName= "zapret" start= auto
 sc description %SRVCNAME% "Zapret DPI bypass software"
 sc start %SRVCNAME%
 for %%F in ("!selectedFile!") do set "filename=%%~nF"
@@ -440,9 +414,9 @@ call :set_ui_codepage
 cls
 
 :: Set current version and URLs
-set "GITHUB_VERSION_URL=https://raw.githubusercontent.com/Flowseal/zapret-discord-youtube/main/.service/version.txt"
-set "GITHUB_RELEASE_URL=https://github.com/Flowseal/zapret-discord-youtube/releases/tag/"
-set "GITHUB_DOWNLOAD_URL=https://github.com/Flowseal/zapret-discord-youtube/releases/latest"
+set "GITHUB_VERSION_URL=https://raw.githubusercontent.com/MAKAKAIglitch/zapret-discord-youtube-warp/main/.service/version.txt"
+set "GITHUB_RELEASE_URL=https://github.com/MAKAKAIglitch/zapret-discord-youtube-warp/releases/tag/"
+set "GITHUB_DOWNLOAD_URL=https://github.com/MAKAKAIglitch/zapret-discord-youtube-warp/releases/latest"
 
 :: Get the latest version from GitHub
 for /f "delims=" %%A in ('powershell -NoProfile -Command "(Invoke-WebRequest -Uri \"%GITHUB_VERSION_URL%\" -Headers @{\"Cache-Control\"=\"no-cache\"} -UseBasicParsing -TimeoutSec 5).Content.Trim()" 2^>nul') do set "GITHUB_VERSION=%%A"
@@ -666,14 +640,14 @@ if exist "%hostsFile%" (
 )
 
 :: WinDivert conflict
-tasklist /FI "IMAGENAME eq winws.exe" | find /I "winws.exe" > nul
+tasklist /FI "IMAGENAME eq winws2.exe" | find /I "winws2.exe" > nul
 set "winws_running=!errorlevel!"
 
 sc query "WinDivert" | findstr /I "RUNNING STOP_PENDING" > nul
 set "windivert_running=!errorlevel!"
 
 if !winws_running! neq 0 if !windivert_running!==0 (
-    call :ui_print PrintYellow "[?] winws.exe is not running but WinDivert service is active. Attempting to delete WinDivert..." "[?] winws.exe не запущен, но служба WinDivert активна. Попытка удалить WinDivert..."
+    call :ui_print PrintYellow "[?] winws2.exe is not running but WinDivert service is active. Attempting to delete WinDivert..." "[?] winws2.exe не запущен, но служба WinDivert активна. Попытка удалить WinDivert..."
     
     net stop "WinDivert" >nul 2>&1
     sc delete "WinDivert" >nul 2>&1
@@ -1001,27 +975,33 @@ if not "%AutoHostlistEnabled%"=="0" if not "%AutoHostlistEnabled%"=="1" set "Aut
 if not "%DNSFilterEnabled%"=="0" if not "%DNSFilterEnabled%"=="1" set "DNSFilterEnabled=1"
 
 set "WarpFilterWF="
-set "WarpFilterSkip=--skip"
-if "%WarpFilterEnabled%"=="1" set "WarpFilterWF=,500,1701,4500,8095,2408"
-if "%WarpFilterEnabled%"=="1" set "WarpFilterSkip="
+set "WarpFilterProfile="
+if "%WarpFilterEnabled%"=="1" (
+    set "WarpFilterWF=,500,1701,4500,8095,2408"
+    set "WarpFilterProfile=--name="WARP UDP" --filter-udp=500,1701,4500,8095,2408 --payload=all --lua-desync=fake:blob=ACTIVE_GAME:repeats=12:payload=all --new"
+)
 
 set "MinecraftFilterWF="
-set "MinecraftFilterSkip=--skip"
-if "%MinecraftFilterEnabled%"=="1" set "MinecraftFilterWF=,25565"
-if "%MinecraftFilterEnabled%"=="1" set "MinecraftFilterSkip="
+set "MinecraftFilterProfile="
+if "%MinecraftFilterEnabled%"=="1" (
+    set "MinecraftFilterWF=,25565"
+    set "MinecraftFilterProfile=--name="Minecraft Java" --filter-tcp=25565 --ipset="..\lists\minecraft-servers.txt" --ipset="..\lists\minecraft-domains-resolved.txt" --import=i --payload=all --lua-desync=multisplit:pos=1:seqovl=568:seqovl_pattern=tls_4pda:payload=all --new"
+)
 
-set "AutoHostlistSkip=--skip"
-if "%AutoHostlistEnabled%"=="1" set "AutoHostlistSkip="
-
-:: Secure DNS endpoints: DoH (TCP/443), DoH3 (UDP/443), DoT (TCP/853,8853), DoQ (UDP/853).
 set "DNSFilterTCPWF="
 set "DNSFilterUDPWF="
-set "DNSFilterArgs="
+set "DNSFilterProfiles="
 if "%DNSFilterEnabled%"=="1" (
     set "DNSFilterTCPWF=,853,8853"
     set "DNSFilterUDPWF=,853"
-    set DNSFilterArgs=--filter-tcp=443 --hostlist="%~dp0lists\dns-servers.txt" --hostlist-exclude="%~dp0lists\list-exclude.txt" --hostlist-exclude="%~dp0lists\list-exclude-user.txt" --dpi-desync=fake --dpi-desync-repeats=6 --dpi-desync-fake-tls="%~dp0bin\tls_clienthello_www_google_com.bin" --new --filter-tcp=853,8853 --hostlist="%~dp0lists\dns-servers.txt" --hostlist-exclude="%~dp0lists\list-exclude.txt" --hostlist-exclude="%~dp0lists\list-exclude-user.txt" --dpi-desync=fake --dpi-desync-repeats=6 --dpi-desync-fake-tls="%~dp0bin\tls_clienthello_www_google_com.bin" --new --filter-udp=443 --hostlist="%~dp0lists\dns-servers.txt" --hostlist-exclude="%~dp0lists\list-exclude.txt" --hostlist-exclude="%~dp0lists\list-exclude-user.txt" --dpi-desync=fake --dpi-desync-repeats=6 --dpi-desync-fake-quic="%~dp0bin\quic_initial_www_google_com.bin" --new --filter-udp=853 --hostlist="%~dp0lists\dns-servers.txt" --hostlist-exclude="%~dp0lists\list-exclude.txt" --hostlist-exclude="%~dp0lists\list-exclude-user.txt" --dpi-desync=fake --dpi-desync-repeats=6 --dpi-desync-fake-quic="%~dp0bin\quic_initial_www_google_com.bin" --new
+    set "DNSFilterProfiles=--name="Secure DNS TLS" --filter-tcp=443,853,8853 --hostlist="..\lists\dns-servers.txt" --import=h --payload=tls_client_hello --lua-desync=fake:blob=tls_google:repeats=6 --new --name="Secure DNS QUIC" --filter-udp=443,853 --hostlist="..\lists\dns-servers.txt" --import=h --payload=quic_initial --lua-desync=fake:blob=quic_google:repeats=6 --new"
 )
+
+set "AutoHostlistProfile="
+if "%AutoHostlistEnabled%"=="1" (
+    set "AutoHostlistProfile=--name="AutoHostlist" --filter-tcp=443 --hostlist-auto="..\lists\hostlist-auto.txt" --hostlist-auto-fail-threshold=3 --hostlist-auto-fail-time=60 --hostlist-auto-retrans-threshold=3 --import=h --payload=tls_client_hello --lua-desync=multisplit:pos=1:seqovl=681:seqovl_pattern=tls_google --new"
+)
+
 if not exist "%~dp0lists\hostlist-auto.txt" (
     if exist "%~dp0lists\hostlist-auto.txt.example" (
         copy /y "%~dp0lists\hostlist-auto.txt.example" "%~dp0lists\hostlist-auto.txt" >nul
@@ -1031,6 +1011,74 @@ if not exist "%~dp0lists\hostlist-auto.txt" (
 )
 exit /b
 
+
+:: YOUTUBE WS ===========================
+:youtube_ws_status
+set "YoutubeWSFile=%~dp0utils\youtube_ws.enabled"
+set "YoutubeWSRequestedMode="
+set "YoutubeWSMode="
+set "YoutubeWSModeCount=0"
+set "YoutubeWSOptions="
+set "YoutubeWSProfile="
+
+for /f "tokens=2 delims==" %%A in ('findstr /i /r /x /c:"mode=[a-z][a-z0-9-]*" "%YoutubeWSFile%" 2^>nul') do set "YoutubeWSRequestedMode=%%A"
+if not exist "%YoutubeWSFile%" set "YoutubeWSRequestedMode=ws-disorder"
+
+:: Mode name, ClientHello actions, optional global argument.
+call :youtube_ws_mode disabled
+call :youtube_ws_mode ws-fake "--lua-desync=fake:blob=gz:tcp_seq=-10000:tcp_ack=-66000:ip_id=zero:repeats=5 --lua-desync=multidisorder:pos=1,midsld:ip_id=zero" "--blob=gz:0x00000000"
+call :youtube_ws_mode ws-disorder "--lua-desync=multidisorder:pos=1,midsld-1:ip_id=zero"
+call :youtube_ws_mode ws-disorder2 "--lua-desync=multidisorder:pos=1,sld+2,midsld+2,endhost-3:ip_id=zero"
+
+if not exist "%YoutubeWSFile%" call :save_youtube_ws_settings
+if /i "%YoutubeWSMode%"=="disabled" exit /b 0
+
+:: Both launch paths resolve these Lua files from bin.
+set "YoutubeWSOptions=--wf-tcp-empty=1 --ipcache-hostname=1 --lua-init=@"..\lua\wssize-compensate.lua" --lua-init=@"..\lua\wssize-retry.lua""
+if defined YoutubeWSExtra set "YoutubeWSOptions=%YoutubeWSOptions% %YoutubeWSExtra%"
+set "YoutubeWSProfile=--name=GooglevideoWS --filter-tcp=443 --hostlist-domains=googlevideo.com --payload=all --in-range=-s1 --lua-desync=wssize_first_retry --lua-desync=wssize_compensate --in-range=x --lua-desync=wssize:wsize=1:scale=1 --payload=tls_client_hello %YoutubeWSActions% --new"
+exit /b 0
+
+
+:youtube_ws_mode
+set /a YoutubeWSModeCount+=1
+set "YoutubeWSMode%YoutubeWSModeCount%=%~1"
+if /i not "%YoutubeWSRequestedMode%"=="%~1" (
+    if defined YoutubeWSMode exit /b 0
+    if /i not "%~1"=="disabled" exit /b 0
+)
+set "YoutubeWSMode=%~1"
+set "YoutubeWSActions=%~2"
+set "YoutubeWSExtra=%~3"
+exit /b 0
+
+
+:youtube_ws_switch
+cls
+echo.
+call :ui_echo "YouTube WS [!YoutubeWSMode!]" "YouTube WS [!YoutubeWSMode!]"
+echo.
+for /l %%N in (1,1,!YoutubeWSModeCount!) do echo   %%N. !YoutubeWSMode%%N!
+call :ui_echo "   0. Back" "   0. Назад"
+echo.
+set "YoutubeWSChoice="
+set /p "YoutubeWSChoice=Select option (0-!YoutubeWSModeCount!, default: 0): "
+set "YoutubeWSMode="
+for /l %%N in (1,1,!YoutubeWSModeCount!) do if "!YoutubeWSChoice!"=="%%N" set "YoutubeWSMode=!YoutubeWSMode%%N!"
+if not defined YoutubeWSMode goto menu
+call :save_youtube_ws_settings
+if errorlevel 1 (
+    echo Could not save the YouTube WS setting
+) else (
+    echo Restart the strategy or reinstall the service to apply the change
+)
+pause
+goto menu
+
+
+:save_youtube_ws_settings
+> "%YoutubeWSFile%" (echo mode=%YoutubeWSMode%) || exit /b 1
+exit /b 0
 
 :update_status_labels
 set "GameFilterStatusDisplay=!GameFilterStatus!"
