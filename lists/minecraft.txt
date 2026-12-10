@@ -1,0 +1,5 @@
+# Minecraft Java server IPSet list
+# One server IPv4/IPv6 address or CIDR subnet per line.
+# Lines beginning with # are ignored.
+# Empty list = ANY server IP on TCP port 25565.
+# Add server IP addresses/CIDRs below to restrict the profile to those servers.

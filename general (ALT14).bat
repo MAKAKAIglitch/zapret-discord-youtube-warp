@@ -15,7 +15,7 @@ set "LISTS=%~dp0lists\"
 set "LUA=%~dp0lua\"
 cd /d %BIN%
 
-start "zapret: %~n0" /min "%BIN%winws2.exe" --wf-tcp-out=80,443,2053,2083,2087,2096,8443,%GameFilterTCP% --wf-udp-out=443,19294-19344,50000-50100,2408,500,1701,4500,4443,8095,%GameFilterUDP% %YoutubeWSOptions% ^
+start "zapret: %~n0" /min "%BIN%winws2.exe" --wf-tcp-out=80,443,2053,2083,2087,2096,8443,25565,%GameFilterTCP% --wf-udp-out=443,19294-19344,50000-50100,2408,500,1701,4500,4443,8095,%GameFilterUDP% %YoutubeWSOptions% ^
 
 --blob=zero4:0x00000000 ^
 
@@ -102,7 +102,21 @@ start "zapret: %~n0" /min "%BIN%winws2.exe" --wf-tcp-out=80,443,2053,2083,2087,2
 --lua-desync=fake:blob=stun2:tcp_seq=-10000:tcp_ack=-66000:repeats=3 ^
 --lua-desync=fake:blob=tls_sochi_park:tcp_seq=-10000:tcp_ack=-66000:repeats=6 ^
 --lua-desync=multidisorder:pos=1,midsld ^
+--n--name="Minecraft Java" ^
+--filter-tcp=25565 ^
+--ipset="%LISTS%minecraft.txt" ^
+--import=i ^
+--out-range=-n4 ^
+--payload=tls_client_hello,http_req ^
+--lua-desync=fake:blob=tls_sochi_park:tcp_seq=-10000:tcp_ack=-66000:repeats=6 ^
+--lua-desync=fake:blob=stun2:tcp_seq=-10000:tcp_ack=-66000:repeats=2 ^
+--lua-desync=multidisorder:pos=1,midsld ^
+--payload=unknown ^
+--lua-desync=fake:blob=tls_sochi_park:tcp_seq=-10000:tcp_ack=-66000:repeats=5:payload=all ^
+--lua-desync=fake:blob=stun2:tcp_seq=-10000:tcp_ack=-66000:repeats=5:payload=all ^
 --new ^
+
+ew ^
 
 --name="GameFilter TCP" ^
 --filter-tcp=%GameFilterTCP% ^
